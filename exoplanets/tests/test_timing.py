@@ -61,6 +61,19 @@ def test_narrow_window_misses_day_scale_ttv():
     assert len(ok) < 40 or np.abs(err).max() > 0.1
 
 
+def test_sensitivity_dropout_flagged_as_step():
+    """A Kepler-like sudden drop with exponential recovery must not pass as a transit."""
+    rng = np.random.default_rng(3)
+    time = np.arange(0.0, 40.0, KEPLER_LONG_CADENCE)
+    template = TransitTemplate(20.0, rp=0.04, a=25.0, b=0.3)
+    flux = 1 + rng.normal(0, 250e-6, time.size)
+    t_drop = 14.3
+    flux -= np.where(time >= t_drop, 2.5e-3 * np.exp(-(time - t_drop) / 0.2), 0.0)
+    res = measure_transit_times(time, flux, flux, template, 20.0, 5.0, template.duration)
+    row = res[np.abs(res.tc - t_drop) < 1.0]
+    assert len(row) == 1 and row.flag.iloc[0] == "step", res[["tc", "dchi2", "dchi2_step", "flag"]]
+
+
 def test_linear_ephemeris():
     epoch = np.arange(50)
     tc = 3.0 + 7.5 * epoch

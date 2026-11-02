@@ -3,6 +3,7 @@
     .venv/bin/python scripts/measure_oc.py K00142.01
 
 Writes results/<koi>/transit_times.csv, summary.json and oc.png.
+`run_target` is also used by scripts for targets that are not KOIs.
 """
 
 import argparse
@@ -19,26 +20,30 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from ttv.koi import get_koi
-from ttv.lightcurve import flatten, load_kepler
+from ttv.lightcurve import flatten, gap_edge_mask, load_kepler
 from ttv.model import TransitTemplate
 from ttv.oc import fit_linear_ephemeris, o_minus_c
 from ttv.timing import measure_transit_times, stack_transits
 
 
-def run(kepoi_name, search_halfwidth=None):
-    koi = get_koi(kepoi_name)
-    period, t0, duration = koi["koi_period"], koi["koi_time0bk"], koi["duration_days"]
-    print(f"{kepoi_name} ({koi['kepler_name'] or 'no Kepler name'}), KIC {koi['kepid']}: "
-          f"P = {period:.6f} d, T0 = {t0:.4f} BKJD, duration = {duration * 24:.2f} h")
+def run_target(name, kic, period, t0, duration, template, out_dir,
+               search_halfwidth=None, drop=None, reference=None, title=None, min_transits_for_refit=6):
+    """Two-pass timing of one planet.
 
-    lc = load_kepler(koi["kepid"])
+    drop: function(time) -> bool mask of points to remove after flattening
+          (e.g. eclipses of a binary host).
+    reference: optional array of published mid-times [BKJD] to overplot.
+    """
+    lc = load_kepler(kic)
     time, flux = lc["time"], lc["flux"]
     flux_flat = flatten(time, flux, window_days=max(1.0, 4 * duration))
-    print(f"{len(time)} long-cadence points, BKJD {time.min():.1f} - {time.max():.1f}")
+    keep = ~gap_edge_mask(time)
+    if drop is not None:
+        keep &= ~drop(time)
+    time, flux, flux_flat = time[keep], flux[keep], flux_flat[keep]
+    print(f"{name}: {len(time)} long-cadence points, BKJD {time.min():.1f} - {time.max():.1f}")
 
-    template = TransitTemplate(period, koi["koi_ror"], koi["koi_dor"], koi["koi_impact"])
-
-    # Pass 1: KOI template and ephemeris. Pass 2: template refit on transits stacked at their
+    # Pass 1: initial template and ephemeris. Pass 2: template refit on transits stacked at their
     # measured times (folding on a linear ephemeris would smear a TTV planet), new ephemeris.
     for pass_no in (1, 2):
         times = measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
@@ -47,6 +52,9 @@ def run(kepoi_name, search_halfwidth=None):
         t0, period, t0_err, period_err = fit_linear_ephemeris(
             good.epoch.values, good.tc.values, good.tc_err.values)
         if pass_no == 1:
+            if len(good) < min_transits_for_refit:
+                print(f"pass 1: {len(good)} transits, too few to refit the template; keeping the initial one")
+                continue
             dt, f = stack_transits(time, flux_flat, good.tc.values, window=2 * duration)
             template = TransitTemplate.fit(dt, f, template)
             duration = template.duration
@@ -58,9 +66,8 @@ def run(kepoi_name, search_halfwidth=None):
     oc = good.oc.values
     chi2_linear = np.sum((oc / good.tc_err.values) ** 2)
     summary = {
-        "koi": kepoi_name,
-        "kepler_name": koi["kepler_name"],
-        "kic": koi["kepid"],
+        "name": name,
+        "kic": kic,
         "t0_bkjd": t0, "t0_err": t0_err,
         "period": period, "period_err": period_err,
         "n_transits_ok": int(len(good)),
@@ -68,37 +75,50 @@ def run(kepoi_name, search_halfwidth=None):
         "oc_amplitude_hours": float((oc.max() - oc.min()) / 2 * 24),
         "oc_rms_hours": float(np.std(oc) * 24),
         "median_tc_err_minutes": float(np.median(good.tc_err) * 1440),
-        "chi2_linear_per_dof": float(chi2_linear / (len(good) - 2)),
-        "search_halfwidth_days": float(min(search_halfwidth or 0.45 * period, 0.45 * period)),
+        "chi2_linear_per_dof": float(chi2_linear / max(len(good) - 2, 1)),
+        "search_halfwidth_days": float(min(search_halfwidth or 0.5 * period, 0.5 * period)),
         "template": {"rp": template.rp, "a": template.a, "b": template.b,
                      "duration_hours": duration * 24, "depth_ppm": template.depth * 1e6},
     }
-    print(json.dumps(summary, indent=2))
 
-    out = ROOT / "results" / kepoi_name
-    out.mkdir(parents=True, exist_ok=True)
-    times.to_csv(out / "transit_times.csv", index=False, float_format="%.6f")
-    (out / "summary.json").write_text(json.dumps(summary, indent=2))
-    plot(times, time, flux_flat, template, summary, out / "oc.png")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    times.to_csv(out_dir / "transit_times.csv", index=False, float_format="%.6f")
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    plot(times, time, flux_flat, template, summary, out_dir / "oc.png", reference, title or name,
+         show_weak=reference is not None)
     return times, summary
 
 
-def plot(times, time, flux_flat, template, summary, path):
+def plot(times, time, flux_flat, template, summary, path, reference=None, title=None, show_weak=False):
     good = times[times.flag == "ok"]
     fig, (ax_oc, ax_stack) = plt.subplots(1, 2, figsize=(13, 4.5), gridspec_kw={"width_ratios": [2.2, 1]})
 
-    ax_oc.errorbar(good.tc, good.oc * 24, yerr=good.tc_err * 24, fmt="o", ms=3, color="#2a6fdb",
+    unit = 24.0 if summary["oc_amplitude_hours"] < 48 else 1.0
+    label_unit = "hours" if unit == 24.0 else "days"
+    if reference is not None:
+        ref = np.asarray(reference)
+        ref_epoch = np.round((ref - summary["t0_bkjd"]) / summary["period"])
+        ref_oc = ref - (summary["t0_bkjd"] + summary["period"] * ref_epoch)
+        ax_oc.plot(ref, ref_oc * unit, "s", ms=10, mfc="none", mec="#d1495b", mew=1.5,
+                   label=f"published ({len(ref)} transits)")
+    if show_weak:
+        weak = times[times.flag == "weak"]
+        ax_oc.plot(weak.tc, weak.oc * unit, "o", ms=5, mfc="none", mec="#9db8e8",
+                   label="best candidate in window, below threshold")
+    ax_oc.errorbar(good.tc, good.oc * unit, yerr=good.tc_err * unit, fmt="o", ms=3, color="#2a6fdb",
                    ecolor="#9db8e8", elinewidth=1, label=f"measured ({len(good)} transits)")
+    if show_weak:
+        # keep the scale set by real transits; noise candidates far off the ephemeris fall outside
+        shown = np.concatenate([good.oc.values, ref_oc if reference is not None else []]) * unit
+        pad = 0.3 * (shown.max() - shown.min()) + 1e-3
+        ax_oc.set_ylim(shown.min() - pad, shown.max() + pad)
     ax_oc.axhline(0, color="0.6", lw=0.8)
     ax_oc.set_xlabel("Time [BKJD = BJD_TDB - 2454833]")
-    ax_oc.set_ylabel("O - C [hours]")
-    name = summary["kepler_name"] or summary["koi"]
-    ax_oc.set_title(f"{name} ({summary['koi']}): O-C against best linear ephemeris, "
-                    f"P = {summary['period']:.5f} d")
+    ax_oc.set_ylabel(f"O - C [{label_unit}]")
+    ax_oc.set_title(f"{title}: O-C against best linear ephemeris, P = {summary['period']:.5f} d")
     ax_oc.legend(loc="best", fontsize=9)
 
     dt, f = stack_transits(time, flux_flat, good.tc.values, window=2.5 * template.duration)
-    order = np.argsort(dt)
     ax_stack.plot(dt * 24, (f - 1) * 1e6, ".", ms=1.5, color="0.65", alpha=0.5)
     model_dt = np.linspace(dt.min(), dt.max(), 1000)
     ax_stack.plot(model_dt * 24, (template(model_dt) - 1) * 1e6, color="#d1495b", lw=1.5, label="template")
@@ -112,10 +132,23 @@ def plot(times, time, flux_flat, template, summary, path):
     plt.close(fig)
 
 
+def run(kepoi_name, search_halfwidth=None):
+    koi = get_koi(kepoi_name)
+    period, t0, duration = koi["koi_period"], koi["koi_time0bk"], koi["duration_days"]
+    print(f"{kepoi_name} ({koi['kepler_name'] or 'no Kepler name'}), KIC {koi['kepid']}: "
+          f"P = {period:.6f} d, T0 = {t0:.4f} BKJD, duration = {duration * 24:.2f} h")
+    template = TransitTemplate(period, koi["koi_ror"], koi["koi_dor"], koi["koi_impact"])
+    title = f"{koi['kepler_name']} ({kepoi_name})" if koi["kepler_name"] else kepoi_name
+    times, summary = run_target(kepoi_name, koi["kepid"], period, t0, duration, template,
+                                ROOT / "results" / kepoi_name, search_halfwidth, title=title)
+    print(json.dumps(summary, indent=2))
+    return times, summary
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("koi", help="KOI name as in the Exoplanet Archive, e.g. K00142.01")
     parser.add_argument("--search-halfwidth", type=float, default=None,
-                        help="half-width of the per-transit search window, days (default and maximum 0.45 P)")
+                        help="half-width of the per-transit search window, days (default and maximum P/2)")
     args = parser.parse_args()
     run(args.koi, args.search_halfwidth)

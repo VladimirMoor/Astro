@@ -36,8 +36,9 @@ class TransitTemplate:
         self._grid = np.linspace(-half, half, 6001)
         self._flux = _batman_flux(self._grid, period, rp, a, b, u, exp_time, supersample)
 
-    def __call__(self, dt):
-        return np.interp(dt, self._grid, self._flux, left=1.0, right=1.0)
+    def __call__(self, dt, stretch=1.0):
+        """stretch > 1 makes the transit proportionally longer (same depth): a cheap duration change."""
+        return np.interp(dt / stretch, self._grid, self._flux, left=1.0, right=1.0)
 
     @property
     def depth(self):

@@ -20,7 +20,13 @@ Measure every transit of a KOI and build its O-C diagram:
 .venv/bin/python scripts/measure_oc.py K00142.01
 ```
 
-Outputs go to `results/<KOI>/`: `transit_times.csv`, `summary.json`, `oc.png`.
+Day-scale positive control (circumbinary planet, not a KOI):
+
+```bash
+.venv/bin/python scripts/control_kepler413.py
+```
+
+Outputs go to `results/<name>/`: `transit_times.csv`, `summary.json`, `oc.png`.
 Downloaded light curves are cached in `data/` (not in git).
 
 Synthetic injection-recovery checks:
@@ -32,12 +38,33 @@ Synthetic injection-recovery checks:
 ## How timing works
 
 - `ttv/lightcurve.py`: Kepler PDCSAP quarters, normalised and stitched; sigma-clipped
-  Savitzky-Golay flattening (no transit mask, so no ephemeris needed).
-- `ttv/model.py`: batman transit template integrated over the 29.4 min exposure.
-- `ttv/timing.py`: per transit, a coarse template search in a window up to +-0.45 P around
-  the predicted time (so shifts of many hours or days are found, not lost), then a fine fit of
-  template x quadratic baseline on the raw flux. Error from Delta chi^2 = 1, inflated by the
-  reduced chi^2.
+  Savitzky-Golay flattening (no transit mask, so no ephemeris needed); masking of
+  data next to gaps (thermal ramps).
+- `ttv/eclipses.py`: masking eclipses of a binary host.
+- `ttv/model.py`: batman transit template integrated over the 29.4 min exposure;
+  can be stretched in time to try other durations.
+- `ttv/timing.py`, per transit:
+  1. coarse matched-filter search (free depth, several durations) over a window of +-P/2
+     around the predicted time, so the windows tile the light curve and shifts of hours
+     or days are found, not lost;
+  2. fine fit of quadratic baseline minus depth x template on the raw flux; error from
+     Delta chi^2 = 1, inflated by the reduced chi^2;
+  3. checks, giving a `flag` per epoch:
+     - `weak`: below Delta chi^2 = 25, or not 1.5x above the best "anti-transit" found by
+       the same search on the mirrored flux (look-elsewhere control for wide windows);
+     - `step`: a drop with exponential recovery (Kepler sensitivity dropout) fits nearly
+       as well as a transit;
+     - `edge`, `low_coverage`, `no_data`.
 - `ttv/oc.py`: weighted linear ephemeris and O-C.
 
 Times are BKJD = BJD_TDB - 2454833 throughout.
+
+## Status
+
+| Control | Result |
+|---|---|
+| Kepler-88 b (hour-scale TTV) | 116 transits, O-C half-amplitude 12.2 h (published ~12 h), median error 2.3 min |
+| Kepler-413 b (day-scale, circumbinary) | all 8 published transits located, 5 above threshold, 0 false alarms; timing within 0.4-2.6 sigma of Kostov et al. 2014; O-C spans -18...+38 h; 2 sensitivity dropouts rejected as `step` |
+| Synthetic, +-0.5 d shifts | all recovered with a +-P/2 window; a +-2 h window keeps only 12 of 69 |
+
+Not done yet: per-transit comparison with the Holczer et al. 2016 catalogue (VizieR was unreachable).

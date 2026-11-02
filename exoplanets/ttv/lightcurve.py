@@ -49,6 +49,19 @@ def load_kepler(kic, exptime="long"):
     return data
 
 
+def gap_edge_mask(time, min_gap=0.5, before=0.25, after=0.5):
+    """True for points close to data gaps longer than min_gap days.
+
+    After safe modes and downlinks Kepler shows thermal ramps that look like
+    transit-sized dips, and the flattening filter is least reliable there.
+    """
+    mask = np.zeros_like(time, dtype=bool)
+    gaps = np.where(np.diff(time) > min_gap)[0]
+    for t_end, t_start in zip(time[gaps], time[gaps + 1]):
+        mask |= ((time > t_end - before) & (time <= t_end)) | ((time >= t_start) & (time < t_start + after))
+    return mask
+
+
 def flatten(time, flux, window_days=1.0, cadence=KEPLER_LONG_CADENCE):
     """Remove slow trends with a sigma-clipped Savitzky-Golay filter.
 
