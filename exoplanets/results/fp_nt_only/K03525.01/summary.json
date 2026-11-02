@@ -1,0 +1,29 @@
+{
+  "name": "K03525.01",
+  "kic": 4073707,
+  "t0_bkjd": 128.53768456199535,
+  "t0_err": 7.666945359368175e-05,
+  "period": 6.282032508022364,
+  "period_err": 5.289234761213233e-07,
+  "n_transits_ok": 112,
+  "flags": {
+    "ok": 112,
+    "no_data": 44,
+    "second_event": 22,
+    "gap_alias": 15,
+    "edge": 4,
+    "low_coverage": 1
+  },
+  "oc_amplitude_hours": 36.66818125217287,
+  "oc_rms_hours": 13.603632507596958,
+  "median_tc_err_minutes": 0.7042094368970209,
+  "chi2_linear_per_dof": 4087842.5442198347,
+  "search_halfwidth_days": 3.141016254011182,
+  "template": {
+    "rp": 0.4383168300493918,
+    "a": 7.536242415808392,
+    "b": 0.627335945311723,
+    "duration_hours": 8.784000000000002,
+    "depth_ppm": 188475.61964031812
+  }
+}

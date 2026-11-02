@@ -1,0 +1,29 @@
+{
+  "name": "K01076.01",
+  "kic": 10223616,
+  "t0_bkjd": 142.14365982307663,
+  "t0_err": 0.0003111740325458879,
+  "period": 29.128999759207094,
+  "period_err": 2.61022089784809e-05,
+  "n_transits_ok": 26,
+  "flags": {
+    "ok": 26,
+    "weak": 8,
+    "no_data": 8,
+    "step": 4,
+    "gap_alias": 3,
+    "second_event": 2
+  },
+  "oc_amplitude_hours": 172.2203834186016,
+  "oc_rms_hours": 122.90185610992197,
+  "median_tc_err_minutes": 1.8236420756681713,
+  "chi2_linear_per_dof": 4118382.941686616,
+  "search_halfwidth_days": 14.564499879603547,
+  "template": {
+    "rp": 0.380289822550736,
+    "a": 38.6278964537566,
+    "b": 1.2545711463865405,
+    "duration_hours": 3.791999999999998,
+    "depth_ppm": 9490.202788244418
+  }
+}

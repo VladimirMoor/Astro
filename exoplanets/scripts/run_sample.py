@@ -7,7 +7,7 @@ koi_time0bk, koi_duration [h], koi_depth [ppm]. Light curves are downloaded in
 parallel processes and each KOI is processed as soon as its data are in.
 Finished KOIs are skipped on rerun, so an interrupted run just continues.
 
-Writes results/<name>/<koi>/ (per-KOI outputs) and results/<name>/summary.csv.
+Writes results/<name>/<koi>/ (per-KOI outputs) and results/<name>/summary.jsonl.
 """
 
 import argparse
@@ -144,9 +144,9 @@ def main():
     ephemerides = pd.read_csv(ROOT / "samples" / "cumulative_ephemerides.csv")
     out_root = ROOT / "results" / args.name
     out_root.mkdir(parents=True, exist_ok=True)
-    summary_path = out_root / "summary.csv"
+    summary_path = out_root / "summary.jsonl"
     if summary_path.exists():
-        previous = pd.read_csv(summary_path).drop_duplicates("kepoi_name", keep="last")
+        previous = pd.read_json(summary_path, lines=True).drop_duplicates("kepoi_name", keep="last")
         done = set(previous.kepoi_name[~previous.status.str.startswith("error")])    # errors are retried
     else:
         done = set()
@@ -182,8 +182,8 @@ def main():
                     record["status"] = f"skipped: {skip[row.kepoi_name]}"
                 else:
                     record.update(records.get(row.kepoi_name, {"status": error or "error: not processed"}))
-                pd.DataFrame([record]).to_csv(summary_path, mode="a", index=False,
-                                              header=not summary_path.exists())
+                with summary_path.open("a") as fh:          # one JSON record per line: columns vary
+                    fh.write(json.dumps(record, default=float) + "\n")
                 n_done += 1
                 rate = (clock.time() - start) / n_done
                 print(f"[{n_done}/{len(todo)}] {row.kepoi_name}: {record.get('category', record['status'])}"

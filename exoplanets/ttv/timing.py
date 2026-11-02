@@ -193,9 +193,25 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
     return pd.DataFrame(rows)
 
 
+def dip_significance(time, flux, shape, tc, duration):
+    """Delta chi^2 and depth of a transit fixed at tc (free depth, quadratic baseline)."""
+    near = np.abs(time - tc) <= 3 * duration
+    t, f = time[near], flux[near]
+    if len(t) < 6:
+        return 0.0, 0.0
+    x = t - tc
+    basis = np.stack([np.ones_like(x), x, x**2], axis=1)
+    design = np.column_stack([basis, -shape(x)])
+    resid = f - design @ np.linalg.lstsq(design, f, rcond=None)[0]
+    resid0 = f - basis @ np.linalg.lstsq(basis, f, rcond=None)[0]
+    sigma = _robust_std(resid)
+    depth = np.linalg.lstsq(design, f, rcond=None)[0][3]
+    return float((np.sum(resid0**2) - np.sum(resid**2)) / sigma**2), float(depth)
+
+
 def stack_transits(time, flux_flat, tc, window):
     """Times relative to the measured mid-times and the flattened flux, for all transits."""
-    dt, f = [], []
+    dt, f = [np.empty(0)], [np.empty(0)]
     for t_mid in tc:
         sel = np.abs(time - t_mid) <= window
         dt.append(time[sel] - t_mid)

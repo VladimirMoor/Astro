@@ -23,7 +23,7 @@ from ttv.koi import get_koi
 from ttv.lightcurve import flatten, gap_edge_mask, load_kepler
 from ttv.model import TransitTemplate, template_from_duration
 from ttv.oc import fit_linear_ephemeris, o_minus_c
-from ttv.timing import measure_transit_times, stack_transits
+from ttv.timing import dip_significance, measure_transit_times, stack_transits
 
 
 def run_target(name, kic, period, t0, duration, template, out_dir,
@@ -72,10 +72,10 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
                   f"a={template.a:.2f} b={template.b:.3f}, duration {duration * 24:.2f} h")
 
     times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
-    flag_gap_aliases(times, time, t0, period, duration)
+    flag_displaced(times, time, flux, template, t0, period, duration)
     good = times[times.flag == "ok"]
-    oc = good.oc.values
-    chi2_linear = np.sum((oc / good.tc_err.values) ** 2)
+    oc = good.oc.values if len(good) else np.array([np.nan])
+    chi2_linear = np.sum((good.oc.values / good.tc_err.values) ** 2)
     summary = {
         "name": name,
         "kic": kic,
@@ -100,28 +100,56 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
     return times, summary
 
 
-def flag_gap_aliases(times, time, t0, period, duration, n_neighbours=3):
-    """Flag as "gap_alias" transits far from the ephemeris that are probably another event.
+def flag_displaced(times, time, flux, template, t0, period, duration, n_neighbours=3):
+    """Check every transit that sits far from its neighbouring epochs.
 
-    When the real transit falls in a data gap, the +-P/2 window still returns its best
-    dip: a secondary eclipse, a sibling, a systematic. Such a point is far from the
-    ephemeris, the predicted position has no data, and it disagrees with neighbouring
-    epochs. A genuinely shifted transit leaves data without a transit at the prediction,
-    or agrees with its neighbours (a smooth TTV), so it is kept.
+    The expected position is the linear ephemeris plus the median O-C of the
+    neighbouring transits (so a smooth TTV is followed). For a transit more than
+    two durations away from it:
+    - no data at the expected position: the real transit fell in a gap and the
+      +-P/2 window returned some other dip -> "gap_alias";
+    - a significant dip also at the expected position: the window holds two
+      events (primary and secondary eclipse of a binary, a sibling) and the
+      deeper one won -> "second_event";
+    - data without a dip at the expected position: the transit really moved.
+      It stays "ok" and is marked in the `displaced` column: this is what the
+      project is looking for.
     """
+    times["displaced"] = False
     cadence = np.median(np.diff(time))
     ok = times[times.flag == "ok"].sort_values("epoch")
     if len(ok) < 2 * n_neighbours:
         return
+    oc = ok.oc.values
+    main_level = np.median(oc)
+
+    def covered(t):
+        return np.sum(np.abs(time - t) <= 0.5 * duration) >= 0.5 * duration / cadence
+
+    def dip_at(t, row):
+        shape = lambda dt: (1.0 - template(dt, row.stretch)) / template.depth
+        dchi2, depth = dip_significance(time, flux, shape, t, row.stretch * duration)
+        return dchi2 >= 25 and depth > 0
+
     for k, (i, row) in enumerate(ok.iterrows()):
-        if abs(row.oc) <= 2 * duration:
+        neighbours = np.r_[oc[max(k - n_neighbours, 0):k], oc[k + 1:k + 1 + n_neighbours]]
+        expected_oc = np.median(neighbours)
+        if abs(row.oc - expected_oc) > 2 * duration:
+            t_exp = t0 + period * row.epoch + expected_oc
+            if not covered(t_exp):
+                times.loc[i, "flag"] = "gap_alias"
+            elif dip_at(t_exp, row):
+                times.loc[i, "flag"] = "second_event"
+            else:
+                times.loc[i, "displaced"] = True
             continue
-        t_lin = t0 + period * row.epoch
-        if np.sum(np.abs(time - t_lin) <= 0.5 * duration) >= 0.5 * duration / cadence:
-            continue
-        neighbours = np.r_[ok.oc.values[max(k - n_neighbours, 0):k], ok.oc.values[k + 1:k + 1 + n_neighbours]]
-        if abs(row.oc - np.median(neighbours)) > 2 * duration:
-            times.loc[i, "flag"] = "gap_alias"
+        # A whole block of epochs can sit at another level (e.g. the deeper of two similar
+        # eclipses changes from quarter to quarter); neighbours then agree with each other.
+        # A dip at the main level as well means two events, not a shifted one.
+        if abs(row.oc - main_level) > 2 * duration:
+            t_main = t0 + period * row.epoch + main_level
+            if covered(t_main) and dip_at(t_main, row):
+                times.loc[i, "flag"] = "second_event"
 
 
 def plot(times,time, flux_flat, template, summary, path, reference=None, title=None, show_weak=False):
@@ -155,7 +183,7 @@ def plot(times,time, flux_flat, template, summary, path, reference=None, title=N
 
     dt, f = stack_transits(time, flux_flat, good.tc.values, window=2.5 * template.duration)
     ax_stack.plot(dt * 24, (f - 1) * 1e6, ".", ms=1.5, color="0.65", alpha=0.5)
-    model_dt = np.linspace(dt.min(), dt.max(), 1000)
+    model_dt = np.linspace(-2.5 * template.duration, 2.5 * template.duration, 1000)
     ax_stack.plot(model_dt * 24, (template(model_dt) - 1) * 1e6, color="#d1495b", lw=1.5, label="template")
     ax_stack.set_xlabel("Hours from measured mid-transit")
     ax_stack.set_ylabel("Flux - 1 [ppm]")

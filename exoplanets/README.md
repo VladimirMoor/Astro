@@ -68,4 +68,15 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 | Kepler-413 b (day-scale, circumbinary) | all 8 published transits located, 5 above threshold, 0 false alarms; timing within 0.4-2.6 sigma of Kostov et al. 2014; O-C spans -18...+38 h; 2 sensitivity dropouts rejected as `step` |
 | Synthetic, +-0.5 d shifts | all recovered with a +-P/2 window; a +-2 h window keeps only 12 of 69 |
 
+| Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h. [Report](results/fp_nt_only/REPORT.md) |
+
 Not done yet: per-transit comparison with the Holczer et al. 2016 catalogue (VizieR was unreachable).
+
+### Running a sample
+
+```bash
+.venv/bin/python scripts/run_sample.py samples/fp_nt_only.csv --name fp_nt_only
+.venv/bin/python scripts/analyze_sample.py fp_nt_only
+```
+
+Resumable; only a few per-KOI result folders (reviewed objects, controls) are kept in git.

@@ -16,3 +16,14 @@ venv/
 .DS_Store
 results/*/_round1/
 results/*/run.log
+results/fp_nt_only/K*/
+!results/fp_nt_only/K06976.01/
+!results/fp_nt_only/K01076.01/
+!results/fp_nt_only/K06283.01/
+!results/fp_nt_only/K03525.01/
+!results/fp_nt_only/K06294.01/
+!results/fp_nt_only/K07274.01/
+!results/fp_nt_only/K00142.01/
+!results/fp_nt_only/K00377.01/
+!results/fp_nt_only/K00377.02/
+results/fp_nt_only/errors.log
