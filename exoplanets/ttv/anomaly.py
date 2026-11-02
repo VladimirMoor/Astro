@@ -3,7 +3,7 @@
 import numpy as np
 
 
-def oc_metrics(times, period, duration, min_ok=8):
+def oc_metrics(times, period, duration, min_ok=8, min_frac_ok=0.5):
     """times: output of measure_transit_times with an `oc` column. duration in days."""
     has_data = times.flag != "no_data"
     ok = times[times.flag == "ok"].sort_values("epoch")
@@ -13,10 +13,16 @@ def oc_metrics(times, period, duration, min_ok=8):
         "n_weak": int((times.flag == "weak").sum()),
         "n_step": int((times.flag == "step").sum()),
         "n_shared": int((times.flag == "shared").sum()),
+        "n_gap_alias": int((times.flag == "gap_alias").sum()),
         "frac_ok": float(len(ok) / max(has_data.sum(), 1)),
     }
     if len(ok) < min_ok:
         m["category"] = "insufficient"
+        return m
+    if m["frac_ok"] < min_frac_ok:
+        # a timeable signal shows up in most windows with data; a few "transits" out of
+        # hundreds of windows are noise passing the threshold, and their O-C is meaningless
+        m["category"] = "sporadic"
         return m
 
     oc, err = ok.oc.values, ok.tc_err.values

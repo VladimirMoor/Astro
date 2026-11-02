@@ -1,5 +1,6 @@
 """Loading and detrending Kepler light curves."""
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,16 @@ def load_kepler(kic, exptime="long"):
     search = lk.search_lightcurve(f"KIC {kic}", mission="Kepler", author="Kepler", exptime=exptime)
     if len(search) == 0:
         raise ValueError(f"No Kepler {exptime}-cadence data for KIC {kic}")
-    collection = search.download_all(flux_column="pdcsap_flux", download_dir=str(DATA_DIR / "mast"))
+    for attempt in range(3):
+        try:
+            collection = search.download_all(flux_column="pdcsap_flux", download_dir=str(DATA_DIR / "mast"))
+            break
+        except lk.LightkurveError as exc:
+            # a file truncated by an interrupted download stays in the cache and is never refetched
+            bad = re.search(r"Data product (\S+\.fits)", str(exc))
+            if attempt == 2 or not bad or not Path(bad.group(1)).exists():
+                raise
+            Path(bad.group(1)).unlink()
 
     parts = {"time": [], "flux": [], "flux_err": [], "quarter": []}
     for lc in collection:

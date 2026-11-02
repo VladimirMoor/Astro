@@ -56,8 +56,11 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
             hit = np.any(dist <= shared[1][None, :], axis=1)
             times.loc[hit & (times.flag == "ok").values, "flag"] = "shared"
         good = times[times.flag == "ok"]
-        t0, period, t0_err, period_err = fit_linear_ephemeris(
-            good.epoch.values, good.tc.values, good.tc_err.values)
+        if len(good) >= 2:
+            t0, period, t0_err, period_err = fit_linear_ephemeris(
+                good.epoch.values, good.tc.values, good.tc_err.values)
+        else:                                   # nothing to fit: keep the catalogue ephemeris
+            t0_err = period_err = np.nan
         if pass_no == 1:
             if len(good) < min_transits_for_refit:
                 print(f"pass 1: {len(good)} transits, too few to refit the template; keeping the initial one")
@@ -69,6 +72,7 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
                   f"a={template.a:.2f} b={template.b:.3f}, duration {duration * 24:.2f} h")
 
     times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
+    flag_gap_aliases(times, time, t0, period, duration)
     good = times[times.flag == "ok"]
     oc = good.oc.values
     chi2_linear = np.sum((oc / good.tc_err.values) ** 2)
@@ -96,7 +100,31 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
     return times, summary
 
 
-def plot(times, time, flux_flat, template, summary, path, reference=None, title=None, show_weak=False):
+def flag_gap_aliases(times, time, t0, period, duration, n_neighbours=3):
+    """Flag as "gap_alias" transits far from the ephemeris that are probably another event.
+
+    When the real transit falls in a data gap, the +-P/2 window still returns its best
+    dip: a secondary eclipse, a sibling, a systematic. Such a point is far from the
+    ephemeris, the predicted position has no data, and it disagrees with neighbouring
+    epochs. A genuinely shifted transit leaves data without a transit at the prediction,
+    or agrees with its neighbours (a smooth TTV), so it is kept.
+    """
+    cadence = np.median(np.diff(time))
+    ok = times[times.flag == "ok"].sort_values("epoch")
+    if len(ok) < 2 * n_neighbours:
+        return
+    for k, (i, row) in enumerate(ok.iterrows()):
+        if abs(row.oc) <= 2 * duration:
+            continue
+        t_lin = t0 + period * row.epoch
+        if np.sum(np.abs(time - t_lin) <= 0.5 * duration) >= 0.5 * duration / cadence:
+            continue
+        neighbours = np.r_[ok.oc.values[max(k - n_neighbours, 0):k], ok.oc.values[k + 1:k + 1 + n_neighbours]]
+        if abs(row.oc - np.median(neighbours)) > 2 * duration:
+            times.loc[i, "flag"] = "gap_alias"
+
+
+def plot(times,time, flux_flat, template, summary, path, reference=None, title=None, show_weak=False):
     good = times[times.flag == "ok"]
     fig, (ax_oc, ax_stack) = plt.subplots(1, 2, figsize=(13, 4.5), gridspec_kw={"width_ratios": [2.2, 1]})
 

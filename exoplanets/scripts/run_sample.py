@@ -4,7 +4,7 @@
 
 The sample CSV needs the cumulative-table columns kepoi_name, kepid, koi_period,
 koi_time0bk, koi_duration [h], koi_depth [ppm]. Light curves are downloaded in
-parallel threads and each KOI is processed as soon as its data are in.
+parallel processes and each KOI is processed as soon as its data are in.
 Finished KOIs are skipped on rerun, so an interrupted run just continues.
 
 Writes results/<name>/<koi>/ (per-KOI outputs) and results/<name>/summary.csv.
@@ -15,7 +15,7 @@ import json
 import sys
 import time as clock
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +29,13 @@ from measure_oc import run_target
 from ttv.anomaly import oc_metrics
 from ttv.lightcurve import load_kepler
 from ttv.model import template_from_duration
+
+def fetch(kic):
+    """Download and cache one star's light curve. Runs in a worker process: the
+    download code swaps sys.stdout, which breaks printing when done in threads."""
+    load_kepler(kic)
+    return kic
+
 
 def eligible(row):
     """Reason to skip a KOI, or None."""
@@ -122,7 +129,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sample", help="CSV with KOI rows")
     parser.add_argument("--name", required=True, help="results/<name>/")
-    parser.add_argument("--threads", type=int, default=4, help="parallel downloads")
+    parser.add_argument("--workers", type=int, default=4, help="parallel download processes")
     parser.add_argument("--limit", type=int, default=None, help="process only the first N KOIs")
     args = parser.parse_args()
 
@@ -138,18 +145,18 @@ def main():
     out_root = ROOT / "results" / args.name
     out_root.mkdir(parents=True, exist_ok=True)
     summary_path = out_root / "summary.csv"
-    done = set(pd.read_csv(summary_path).kepoi_name) if summary_path.exists() else set()
+    if summary_path.exists():
+        previous = pd.read_csv(summary_path).drop_duplicates("kepoi_name", keep="last")
+        done = set(previous.kepoi_name[~previous.status.str.startswith("error")])    # errors are retried
+    else:
+        done = set()
     todo = sample[~sample.kepoi_name.isin(done)]
     print(f"{len(sample)} KOIs, {len(done)} already done, {len(todo)} to go")
-
-    def fetch(kic):
-        load_kepler(kic)
-        return kic
 
     by_kic = {kic: grp for kic, grp in todo.groupby("kepid")}
     start = clock.time()
     n_done = 0
-    with ThreadPoolExecutor(args.threads) as pool:
+    with ProcessPoolExecutor(args.workers) as pool:
         futures = {pool.submit(fetch, int(kic)): kic for kic in by_kic}
         for fut in as_completed(futures):
             kic = futures[fut]
