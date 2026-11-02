@@ -2,6 +2,7 @@
 
 Search for transiting planets and candidates whose transit times drift by hours to days
 (far beyond typical TTVs). Project plan: [exoplanet-ttv-brief.md](exoplanet-ttv-brief.md).
+Terms and abbreviations: [GLOSSARY.md](GLOSSARY.md).
 
 ## Setup
 
