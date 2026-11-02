@@ -1,0 +1,16 @@
+# Data cache (FITS, downloaded light curves)
+data/
+cache/
+*.fits
+*.fits.gz
+.lightkurve/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
