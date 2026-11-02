@@ -1,21 +1,21 @@
 {
   "name": "Kepler-413 b",
   "kic": 12351927,
-  "t0_bkjd": 292.1248066478952,
-  "t0_err": 0.004084353320715893,
-  "period": 64.3911079120922,
-  "period_err": 0.00033250289931440304,
+  "t0_bkjd": 292.0839851305694,
+  "t0_err": 0.004084622172449615,
+  "period": 64.38091740807505,
+  "period_err": 0.0003320857261278937,
   "n_transits_ok": 5,
   "flags": {
     "weak": 16,
     "ok": 5,
     "step": 2
   },
-  "oc_amplitude_hours": 22.340191673956724,
-  "oc_rms_hours": 17.247668726031776,
-  "median_tc_err_minutes": 8.254758916986004,
-  "chi2_linear_per_dof": 21124.391050404945,
-  "search_halfwidth_days": 32.1955539560461,
+  "oc_amplitude_hours": 22.461854004433917,
+  "oc_rms_hours": 17.58244003752879,
+  "median_tc_err_minutes": 8.274868447419529,
+  "chi2_linear_per_dof": 22909.756214559075,
+  "search_halfwidth_days": 32.190458704037525,
   "template": {
     "rp": 0.0514,
     "a": 120.0,
@@ -29,81 +29,81 @@
         "published_bkjd": 162.62009999994189,
         "located": true,
         "flag": "weak",
-        "measured_bkjd": 162.6017235147389,
-        "diff_minutes": -26.462138692309054,
-        "diff_sigma": -2.5697930024580535,
-        "dchi2": 25.664641635370288
+        "measured_bkjd": 162.6021447168997,
+        "diff_minutes": -25.855607580765536,
+        "diff_sigma": -2.4059463504487515,
+        "dchi2": 26.850006578252646
       },
       {
         "published_bkjd": 229.3363000000827,
         "located": true,
         "flag": "weak",
-        "measured_bkjd": 229.3430052261545,
-        "diff_minutes": 9.655525543394106,
-        "diff_sigma": 0.7694343077510544,
-        "dchi2": 40.26000488029383
+        "measured_bkjd": 229.3430045528882,
+        "diff_minutes": 9.654556039922682,
+        "diff_sigma": 0.7679053315585991,
+        "dchi2": 40.2382422298266
       },
       {
         "published_bkjd": 292.09379999991506,
         "located": true,
         "flag": "ok",
-        "measured_bkjd": 292.08379775355013,
-        "diff_minutes": -14.403234765504749,
-        "diff_sigma": -1.8920965428427743,
-        "dchi2": 37.0046617695732
+        "measured_bkjd": 292.08379776202105,
+        "diff_minutes": -14.403222567379999,
+        "diff_sigma": -1.8920103635320102,
+        "dchi2": 37.0394772718451
       },
       {
         "published_bkjd": 1130.1529000001028,
         "located": true,
         "flag": "ok",
-        "measured_bkjd": 1130.1474526559252,
-        "diff_minutes": -7.844175615718996,
-        "diff_sigma": -0.7474663392468084,
-        "dchi2": 60.11841841076214
+        "measured_bkjd": 1130.1474633817334,
+        "diff_minutes": -7.828730452019954,
+        "diff_sigma": -0.744871326750198,
+        "dchi2": 57.36034153495289
       },
       {
         "published_bkjd": 1193.154399999883,
         "located": true,
         "flag": "ok",
-        "measured_bkjd": 1193.152106914028,
-        "diff_minutes": -3.3020436311198864,
-        "diff_sigma": -0.4418737687966575,
-        "dchi2": 86.36020990802845
+        "measured_bkjd": 1193.1521669061062,
+        "diff_minutes": -3.215655038584373,
+        "diff_sigma": -0.43290550121818766,
+        "dchi2": 85.9223502345794
       },
       {
         "published_bkjd": 1259.3977999999188,
         "located": true,
         "flag": "ok",
-        "measured_bkjd": 1259.4048974656166,
-        "diff_minutes": 10.220350604868145,
-        "diff_sigma": 0.5675037215678149,
-        "dchi2": 117.80974006713782
+        "measured_bkjd": 1259.4049054812174,
+        "diff_minutes": 10.23189306997665,
+        "diff_sigma": 0.5688693899192624,
+        "dchi2": 117.84416210291577
       },
       {
         "published_bkjd": 1323.2889000000432,
         "located": true,
         "flag": "weak",
-        "measured_bkjd": 1323.3039729867053,
-        "diff_minutes": 21.70510079336964,
-        "diff_sigma": 1.7017158325948412,
-        "dchi2": 23.352310636513383
+        "measured_bkjd": 1323.3039900172478,
+        "diff_minutes": 21.72962477456167,
+        "diff_sigma": 1.709652098695405,
+        "dchi2": 23.982841952706753
       },
       {
         "published_bkjd": 1386.5674000000581,
         "located": true,
         "flag": "ok",
-        "measured_bkjd": 1386.5603373392141,
-        "diff_minutes": -10.170231615338707,
-        "diff_sigma": -0.6930535079558628,
-        "dchi2": 125.3783801688439
+        "measured_bkjd": 1386.5603363204036,
+        "diff_minutes": -10.171698702470167,
+        "diff_sigma": -0.6930466086842533,
+        "dchi2": 125.55793661652814
       }
     ],
     "located": 8,
     "detected_ok": 5,
     "false_alarms_ok_bkjd": [],
     "rejected_as_step_bkjd": [
-      1093.7507872154508,
-      1550.1766143597306
+      1093.7507868811995,
+      1550.1766121174062
     ]
   }
 }

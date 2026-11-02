@@ -22,6 +22,18 @@ def _batman_flux(dt, period, rp, a, b, u, exp_time, supersample):
     return model.light_curve(params)
 
 
+def template_from_duration(period, duration, depth=None, b=0.5):
+    """Template with a given full duration [days] and depth [fraction].
+
+    Catalogue shape parameters of false positives are often unusable (grazing,
+    missing, a/R* < 1), so only duration and depth are taken; the depth is
+    refit per transit anyway.
+    """
+    rp = float(np.clip(np.sqrt(depth), 0.01, 0.3)) if depth and depth > 0 else 0.05
+    a = period / (np.pi * duration) * np.sqrt((1 + rp) ** 2 - b**2)
+    return TransitTemplate(period, rp, max(a, 2.0), b)
+
+
 class TransitTemplate:
     """Transit profile as a function of time from mid-transit, integrated over the exposure.
 

@@ -21,18 +21,21 @@ sys.path.insert(0, str(ROOT))
 
 from ttv.koi import get_koi
 from ttv.lightcurve import flatten, gap_edge_mask, load_kepler
-from ttv.model import TransitTemplate
+from ttv.model import TransitTemplate, template_from_duration
 from ttv.oc import fit_linear_ephemeris, o_minus_c
 from ttv.timing import measure_transit_times, stack_transits
 
 
 def run_target(name, kic, period, t0, duration, template, out_dir,
-               search_halfwidth=None, drop=None, reference=None, title=None, min_transits_for_refit=6):
+               search_halfwidth=None, drop=None, reference=None, title=None, min_transits_for_refit=6,
+               shared=None):
     """Two-pass timing of one planet.
 
     drop: function(time) -> bool mask of points to remove after flattening
           (e.g. eclipses of a binary host).
     reference: optional array of published mid-times [BKJD] to overplot.
+    shared: optional (times, tolerances) of events already claimed by other KOIs
+            on the same star; matching transits are flagged "shared" and left out.
     """
     lc = load_kepler(kic)
     time, flux = lc["time"], lc["flux"]
@@ -48,6 +51,10 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
     for pass_no in (1, 2):
         times = measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
                                       search_halfwidth=search_halfwidth)
+        if shared is not None and len(shared[0]):
+            dist = np.abs(times.tc.values[:, None] - shared[0][None, :])
+            hit = np.any(dist <= shared[1][None, :], axis=1)
+            times.loc[hit & (times.flag == "ok").values, "flag"] = "shared"
         good = times[times.flag == "ok"]
         t0, period, t0_err, period_err = fit_linear_ephemeris(
             good.epoch.values, good.tc.values, good.tc_err.values)
@@ -137,7 +144,7 @@ def run(kepoi_name, search_halfwidth=None):
     period, t0, duration = koi["koi_period"], koi["koi_time0bk"], koi["duration_days"]
     print(f"{kepoi_name} ({koi['kepler_name'] or 'no Kepler name'}), KIC {koi['kepid']}: "
           f"P = {period:.6f} d, T0 = {t0:.4f} BKJD, duration = {duration * 24:.2f} h")
-    template = TransitTemplate(period, koi["koi_ror"], koi["koi_dor"], koi["koi_impact"])
+    template = template_from_duration(period, duration, (koi["koi_depth"] or 0) * 1e-6)
     title = f"{koi['kepler_name']} ({kepoi_name})" if koi["kepler_name"] else kepoi_name
     times, summary = run_target(kepoi_name, koi["kepid"], period, t0, duration, template,
                                 ROOT / "results" / kepoi_name, search_halfwidth, title=title)

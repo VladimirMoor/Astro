@@ -92,6 +92,8 @@ def _refine(t, f, shape, tc0, duration, step):
     # parabola through the chi^2 minimum: tc and Delta chi^2 = 1 error
     near = np.abs(np.arange(len(grid)) - i) <= max(3, int(0.05 * duration / step))
     near &= chi2 - chi2[i] < 25
+    if near.sum() < 3 or not np.isfinite(sigma) or sigma <= 0:
+        return grid[i], np.nan, np.nan, depth, edge, sigma
     a2, a1, _ = np.polyfit(grid[near] - grid[i], chi2[near], 2)
     if a2 <= 0 or depth <= 0:
         return grid[i], np.nan, chi2_nontransit - chi2[i], depth, edge, sigma
@@ -169,6 +171,10 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
             continue
 
         near = np.abs(time - tc0) <= (refine_halfwidth or 3.0 * dur)
+        if near.sum() < 2 * dur / cadence:
+            row["flag"] = "low_coverage"
+            rows.append(row)
+            continue
         shape = lambda dt: (1.0 - template(dt, s)) / template.depth
         tc, err, dchi2, depth, edge_fine, sigma = _refine(time[near], flux[near], shape, tc0, dur, fine_step)
         dchi2_step = _step_test(time[near], flux[near], tc0, dur, sigma, cadence / 2)

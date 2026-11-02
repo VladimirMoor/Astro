@@ -14,3 +14,5 @@ venv/
 
 # OS
 .DS_Store
+results/*/_round1/
+results/*/run.log
