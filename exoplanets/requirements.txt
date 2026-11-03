@@ -7,3 +7,5 @@ astroquery
 lightkurve
 batman-package
 setuptools
+ttvfast
+rebound
