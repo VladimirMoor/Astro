@@ -1,0 +1,35 @@
+{
+  "name": "K00142.01",
+  "kic": 5446285,
+  "k": 2,
+  "tried": [
+    {
+      "k": 2,
+      "n_groups": 68,
+      "n_ok": 41
+    }
+  ],
+  "t0_bkjd": 132.779632322542,
+  "period": 10.94956779864405,
+  "duration_h": 4.128000000000004,
+  "n_epochs_data": 68,
+  "n_ok": 41,
+  "n_gap_alias": 0,
+  "n_second_event": 0,
+  "n_displaced": 0,
+  "frac_ok": 0.6029411764705882,
+  "oc_halfrange_h": 13.18826607157689,
+  "oc_halfrange_dur": 3.1948318971843213,
+  "oc_halfrange_period": 0.050185641700282724,
+  "oc_rms_h": 8.474263378346983,
+  "median_err_min": 4.5791593701359,
+  "chi2_dof": 24124.82378588041,
+  "chi2_robust": 22224.503333003773,
+  "n_outliers": 18,
+  "frac_half_period": 0.0,
+  "depth_median_ppm": 1344.5149814700308,
+  "depth_scatter": 0.09206645509827807,
+  "category": "large",
+  "n_single": 5,
+  "n_groups": 68
+}

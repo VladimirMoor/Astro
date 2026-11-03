@@ -70,6 +70,20 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 
 | Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h, which is the known triple of Borkovits et al. 2016, at its outer periastron. [Report](results/fp_nt_only/REPORT.md) |
 
+| Sample 1, group timing of the 134 faint KOIs | 7 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 14/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
+
+Group timing (`ttv/grouped.py`) for transits too shallow to time one by one: k consecutive transits share
+one offset, searched over +-P/2 with a local quadratic baseline on the raw flux (flattening first would
+remove up to half the depth of a shallow transit); the smallest k that works is chosen per target.
+
+```bash
+.venv/bin/python scripts/measure_grouped.py K06104.01
+.venv/bin/python scripts/run_grouped_sample.py fp_nt_only
+.venv/bin/python scripts/inject_grouped.py fp_nt_only
+.venv/bin/python scripts/analyze_grouped.py fp_nt_only
+.venv/bin/python tests/test_grouped.py
+```
+
 Catalogues: the main CDS VizieR server may be unreachable; the Tokyo mirror `http://vizier.nao.ac.jp/viz-bin/asu-tsv?-source=<catalogue/table>&<column>=<value>` works
 (in astroquery: `Vizier.VIZIER_SERVER = "vizier.nao.ac.jp"`). Holczer et al. 2016 is `J/ApJS/225/9/table3`,
 the Villanova Kepler EB catalogue is `J/AJ/151/68/catalog`, Kepler triples (Borkovits et al. 2016) are `J/MNRAS/455/4136`.

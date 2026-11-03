@@ -1,0 +1,60 @@
+{
+  "name": "K06104.01",
+  "kic": 3761319,
+  "k": 12,
+  "tried": [
+    {
+      "k": 2,
+      "n_groups": 38,
+      "n_ok": 0
+    },
+    {
+      "k": 3,
+      "n_groups": 26,
+      "n_ok": 1
+    },
+    {
+      "k": 4,
+      "n_groups": 19,
+      "n_ok": 1
+    },
+    {
+      "k": 6,
+      "n_groups": 13,
+      "n_ok": 2
+    },
+    {
+      "k": 8,
+      "n_groups": 10,
+      "n_ok": 3
+    },
+    {
+      "k": 12,
+      "n_groups": 6,
+      "n_ok": 5
+    }
+  ],
+  "t0_bkjd": 143.93815025071558,
+  "period": 16.24877083223937,
+  "duration_h": 8.712,
+  "n_epochs_data": 6,
+  "n_ok": 5,
+  "n_gap_alias": 0,
+  "n_second_event": 0,
+  "n_displaced": 0,
+  "frac_ok": 0.8333333333333334,
+  "oc_halfrange_h": 0.4234161745613164,
+  "oc_halfrange_dur": 0.04860148927471492,
+  "oc_halfrange_period": 0.0010857646272982783,
+  "oc_rms_h": 0.3581198389249274,
+  "median_err_min": 19.093044770366223,
+  "chi2_dof": 3.2808774217411023,
+  "chi2_robust": 0.331918932833734,
+  "n_outliers": 0,
+  "frac_half_period": 0.0,
+  "depth_median_ppm": 430.50649582895784,
+  "depth_scatter": 0.19115886662758547,
+  "category": "linear",
+  "n_single": 0,
+  "n_groups": 6
+}

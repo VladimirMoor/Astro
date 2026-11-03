@@ -27,3 +27,8 @@ results/fp_nt_only/K*/
 !results/fp_nt_only/K00377.01/
 !results/fp_nt_only/K00377.02/
 results/fp_nt_only/errors.log
+results/*/*.log
+results/fp_nt_only/grouped/K*/
+!results/fp_nt_only/grouped/K00142.01/
+results/fp_nt_only/grouped/errors.log
+!results/fp_nt_only/grouped/K06104.01/

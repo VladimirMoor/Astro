@@ -28,35 +28,48 @@ def _robust_std(x):
     return 1.4826 * np.median(np.abs(x - np.median(x)))
 
 
+def filter_terms(t, f_flat, template, grid, stretch, cadence):
+    """Matched-filter sums for trial mid-times `grid`: sum(shape x dip), sum(shape^2).
+
+    Only points under the (stretched) template contribute. Trials whose
+    in-transit part is less than half covered by data get zero for both:
+    next to gaps a few noisy points mimic a dip too easily. The free-depth
+    Delta chi^2 of a trial is sdd^2 / sss / sigma^2 (for sdd > 0), and sums of
+    sdd and sss over several transits give the Delta chi^2 of a common depth.
+    """
+    half = 0.5 * stretch * template.duration
+    width = int(2 * half / cadence) + 3
+    idx = np.searchsorted(t, grid - half)[:, None] + np.arange(width)[None, :]
+    valid = idx < len(t)
+    idx = np.minimum(idx, len(t) - 1)
+    dt = t[idx] - grid[:, None]
+    valid &= np.abs(dt) <= half
+    shape = np.where(valid, 1.0 - template(dt, stretch), 0.0)          # template dip, >= 0
+    dip = np.where(valid, 1.0 - f_flat[idx], 0.0)
+    sdd = np.sum(shape * dip, axis=1)
+    sss = np.sum(shape**2, axis=1)
+    n_in = np.sum(valid & (np.abs(dt) <= 0.5 * half), axis=1)
+    low = n_in < 0.25 * stretch * template.duration / cadence
+    sdd[low] = 0.0
+    sss[low] = 0.0
+    return sdd, sss
+
+
 def _coarse_search(t, f_flat, template, t_pred, halfwidth, step, stretches, cadence):
     """Best (mid-time, stretch) in the window by Delta chi^2 against a flat line.
 
-    Matched filter with free depth: for every trial the transit depth is
-    solved analytically, so shallower or deeper transits than the template
-    are still found. Only points under the template contribute. Trials whose
-    in-transit part is less than half covered by data are skipped: next to
-    gaps a few noisy points mimic a dip too easily.
+    Matched filter with free depth (see filter_terms): for every trial the
+    transit depth is solved analytically, so shallower or deeper transits than
+    the template are still found.
     Returns (tc, dchi2, at_window_edge, stretch, depth_scale).
     """
     grid = np.arange(t_pred - halfwidth, t_pred + halfwidth + step, step)
     sigma = _robust_std(f_flat)
     best = (grid[len(grid) // 2], 0.0, False, 1.0, 0.0)
     for s in stretches:
-        half = 0.5 * s * template.duration
-        width = int(2 * half / cadence) + 3
-        idx = np.searchsorted(t, grid - half)[:, None] + np.arange(width)[None, :]
-        valid = idx < len(t)
-        idx = np.minimum(idx, len(t) - 1)
-        dt = t[idx] - grid[:, None]
-        valid &= np.abs(dt) <= half
-        shape = np.where(valid, 1.0 - template(dt, s), 0.0)            # template dip, >= 0
-        dip = np.where(valid, 1.0 - f_flat[idx], 0.0)
-        sdd = np.sum(shape * dip, axis=1)
-        sss = np.sum(shape**2, axis=1)
+        sdd, sss = filter_terms(t, f_flat, template, grid, s, cadence)
         with np.errstate(invalid="ignore", divide="ignore"):
             dchi2 = np.where((sdd > 0) & (sss > 0), sdd**2 / sss, 0.0) / sigma**2
-        n_in = np.sum(valid & (np.abs(dt) <= 0.5 * half), axis=1)
-        dchi2[n_in < 0.25 * s * template.duration / cadence] = 0.0
         i = np.argmax(dchi2)
         if dchi2[i] > best[1]:
             best = (grid[i], dchi2[i], i == 0 or i == len(grid) - 1, s, sdd[i] / sss[i])
