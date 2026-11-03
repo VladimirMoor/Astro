@@ -70,21 +70,23 @@ def mean_anomaly_at_start(P, T0, secosw, sesinw):
     return np.degrees(M_tr - 2 * np.pi * (T0 - T_START) / P) % 360, e, np.degrees(w)
 
 
-def planets_from(p):
-    """p: 15 numbers, (P, T0, secosw, sesinw, mass [Mearth]) for b, c, X."""
+def planets_from(p, inc_X=90.0, node_X=0.0):
+    """p: 15 numbers, (P, T0, secosw, sesinw, mass [Mearth]) for b, c, X.
+    inc_X, node_X [deg]: orientation of X's orbit (b and c are edge-on with node 0)."""
     out = []
     for k in range(3):
         P, T0, sc, ss, m = p[5 * k:5 * k + 5]
         M, e, w = mean_anomaly_at_start(P, T0, sc, ss)
-        out.append(ttvfast.models.Planet(mass=m * M_EARTH, period=P, eccentricity=e, inclination=90.0,
-                                         longnode=0.0, argument=w, mean_anomaly=M))
+        inc, node = (inc_X, node_X) if k == 2 else (90.0, 0.0)
+        out.append(ttvfast.models.Planet(mass=m * M_EARTH, period=P, eccentricity=e, inclination=inc,
+                                         longnode=node, argument=w, mean_anomaly=M))
     # TTVFast wants planets ordered by period (Jacobi coordinates)
     order = np.argsort([pl.period for pl in out])
     return [out[i] for i in order], order
 
 
-def transit_times(p):
-    planets, order = planets_from(p)
+def transit_times(p, inc_X=90.0, node_X=0.0):
+    planets, order = planets_from(p, inc_X, node_X)
     dt = min(pl.period for pl in planets) / 30
     r = ttvfast.ttvfast(planets, M_STAR, T_START, dt, T_END - T_START)
     idx, tt = np.array(r["positions"][0]), np.array(r["positions"][2])
@@ -92,13 +94,13 @@ def transit_times(p):
     return {"bcX"[order[i]]: np.sort(tt[good & (idx == i)]) for i in range(3)}
 
 
-def residuals(p, data, ephem, profile=True):
+def residuals(p, data, ephem, profile=True, inc_X=90.0, node_X=0.0):
     """Normalised residuals. Each observed transit is matched to the nearest model transit
     (TTVs are far below P/2); with profile=True a straight line in epoch is fitted to the
     differences and removed per planet, which stands in for the planet's period and
     reference time (both enter the TTVs only weakly) and keeps the optimiser on the TTV shape."""
     try:
-        model = transit_times(p)
+        model = transit_times(p, inc_X, node_X)
     except Exception:
         return np.full(sum(len(d[0]) for d in data.values()), 1e3)
     res = []
@@ -150,9 +152,9 @@ def fit_one(args):
             "megno": megno(r.x)}
 
 
-def megno(p, orbits=1e5):
+def megno(p, orbits=1e5, inc_X=90.0, node_X=0.0):
     """MEGNO after `orbits` orbits of b (REBOUND, WHFast): ~2 for a regular system, grows if chaotic."""
-    planets, _ = planets_from(p)
+    planets, _ = planets_from(p, inc_X, node_X)
     sim = rebound.Simulation()
     sim.units = ("day", "AU", "Msun")
     sim.add(m=M_STAR)

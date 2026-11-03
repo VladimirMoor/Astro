@@ -9,3 +9,4 @@ batman-package
 setuptools
 ttvfast
 rebound
+emcee
