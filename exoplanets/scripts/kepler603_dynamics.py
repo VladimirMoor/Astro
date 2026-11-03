@@ -88,7 +88,7 @@ def planets_from(p, inc_X=90.0, node_X=0.0):
 def transit_times(p, inc_X=90.0, node_X=0.0):
     planets, order = planets_from(p, inc_X, node_X)
     dt = min(pl.period for pl in planets) / 30
-    r = ttvfast.ttvfast(planets, M_STAR, T_START, dt, T_END - T_START)
+    r = ttvfast.ttvfast(planets, M_STAR, T_START, dt, T_END)          # `total` is the end time, not the length
     idx, tt = np.array(r["positions"][0]), np.array(r["positions"][2])
     good = tt > T_START - 1
     return {"bcX"[order[i]]: np.sort(tt[good & (idx == i)]) for i in range(3)}

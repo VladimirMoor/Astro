@@ -37,7 +37,7 @@ DENSITY_RATIO, DENSITY_RATIO_ERR = 1.0, 0.22
 
 DATA, EPHEM = dyn.load_data()
 _best = pd.read_csv(OUT / "dynamics_solutions.csv")
-_best = _best[_best.megno < 2.2].sort_values("chi2").iloc[0]
+_best = _best[_best.megno.between(1.0, 2.2)].sort_values("chi2").iloc[0]
 START = np.array(json.loads(_best.p))
 LO, HI = map(np.array, dyn.bounds(_best.PX))
 LO[[0, 5]] -= 0.2; HI[[0, 5]] += 0.2
@@ -137,7 +137,7 @@ def analyse(n_samples, workers):
     s = df.iloc[pick].reset_index(drop=True)
     s["megno"] = [e["megno"] for e in ev]
     s["K_X_ms"] = [e["K_X_ms"] for e in ev]
-    s["stable"] = s.megno < 2.2
+    s["stable"] = s.megno.between(1.0, 2.2)
     fut = [e["c_future"] for e in ev]
     s.to_csv(OUT / "mcmc_samples.csv", index=False)
 

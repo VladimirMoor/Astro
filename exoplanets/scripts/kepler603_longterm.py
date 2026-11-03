@@ -31,7 +31,7 @@ YEAR = 365.25
 def fit_fixed_mb(m_b, inc_X=90.0):
     data, ephem = dyn.load_data()
     s = pd.read_csv(dyn.OUT / "dynamics_solutions.csv")
-    row = s[s.megno < 2.2].sort_values("chi2").iloc[0]
+    row = s[s.megno.between(1.0, 2.2)].sort_values("chi2").iloc[0]
     p = np.array(json.loads(row.p))
     lo, hi = map(np.array, dyn.bounds(row.PX))
     lo[[0, 5]] -= 0.2; hi[[0, 5]] += 0.2

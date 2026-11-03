@@ -38,7 +38,7 @@ TESS_S74 = (5479.9, 5506.6)
 def long_times(p, t_end):
     planets, order = dyn.planets_from(p)
     dt = min(pl.period for pl in planets) / 30
-    r = ttvfast.ttvfast(planets, dyn.M_STAR, dyn.T_START, dt, t_end - dyn.T_START)
+    r = ttvfast.ttvfast(planets, dyn.M_STAR, dyn.T_START, dt, t_end)      # `total` is the end time
     idx, tt = np.array(r["positions"][0]), np.array(r["positions"][2])
     good = tt > dyn.T_START - 1
     return {"bcX"[order[i]]: np.sort(tt[good & (idx == i)]) for i in range(3)}
@@ -78,7 +78,7 @@ def main():
     keep = g[g.chi2 < best + window * red].copy()
     # per 1% bin in PX, the best stable and the best chaotic one
     keep["bin"] = np.round(np.log([p[10] for p in keep.p]) / 0.01)
-    keep["stable"] = keep.megno < 2.2
+    keep["stable"] = keep.megno.between(1.0, 2.2)
     keep = keep.sort_values("chi2").drop_duplicates(["bin", "stable"])
     print(f"best chi2 {best:.0f} for {dof} dof (reduced {red:.1f}); {len(keep)} solutions within the window")
     with ProcessPoolExecutor(args.workers) as pool:
@@ -91,7 +91,7 @@ def main():
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
     ax = axes[0]
     ax.scatter(g.p.apply(lambda p: p[10]), g.chi2, s=4, color="0.75", label="all fits")
-    st = s.megno < 2.2
+    st = s.megno.between(1.0, 2.2)
     ax.scatter(s.PX[st], s.chi2[st], s=18, color="#2a6fdb", label="acceptable, stable")
     ax.scatter(s.PX[~st], s.chi2[~st], s=18, marker="x", color="#d1495b", label="acceptable, chaotic")
     for x in (21.06 / 2, 21.06 * 2 / 3, 21.06 * 3 / 2, 21.06 * 2, 127.9 / 3, 127.9 / 2):

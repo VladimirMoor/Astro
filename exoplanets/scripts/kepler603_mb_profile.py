@@ -20,7 +20,7 @@ import kepler603_dynamics as dyn
 def run(args):
     PX0, mb = args
     data, ephem = dyn.load_data()
-    s = pd.read_csv(dyn.OUT / "dynamics_solutions.csv"); s = s[s.megno < 2.2]
+    s = pd.read_csv(dyn.OUT / "dynamics_solutions.csv"); s = s[s.megno.between(1.0, 2.2)]
     row = s.iloc[np.argmin(np.abs(s.PX - PX0))]
     p = np.array(json.loads(row.p))
     lo, hi = map(np.array, dyn.bounds(PX0))
