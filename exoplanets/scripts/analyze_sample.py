@@ -6,7 +6,8 @@
 change in ttv/anomaly.py) without re-timing the light curves.
 
 Writes results/<name>/overview.png and results/<name>/candidates.csv
-(everything not 'linear' or 'insufficient', largest O-C first).
+(everything not 'linear', 'insufficient' or 'sporadic', plus 'linear' ones with a
+displaced transit; largest O-C first).
 """
 
 import json
@@ -83,7 +84,10 @@ def main(name, recompute=False):
     cols = ["kepoi_name", "kepid", "group", "category", "period", "duration_h", "n_ok", "n_weak", "n_step",
             "n_shared", "n_gap_alias", "n_second_event", "n_displaced", "n_outliers", "oc_halfrange_h", "oc_halfrange_dur", "oc_halfrange_period", "chi2_dof", "chi2_robust", "max_jump_h",
             "median_err_min", "frac_half_period", "odd_even_depth_sigma", "depth_median_ppm", "depth_scatter"]
-    cand = done[~done.category.isin(["linear", "insufficient", "sporadic"])].sort_values("oc_halfrange_h", ascending=False)
+    # a single transit moved with no dip left at its expected place is what the project looks for,
+    # even when the rest of the O-C is flat
+    cand = done[~done.category.isin(["linear", "insufficient", "sporadic"])
+                | ((done.category == "linear") & (done.n_displaced > 0))].sort_values("oc_halfrange_h", ascending=False)
     cand[cols].to_csv(out / "candidates.csv", index=False, float_format="%.4g")
     with pd.option_context("display.width", 250, "display.max_columns", 30):
         print(cand[cols].head(40).to_string(index=False, float_format=lambda x: f"{x:.3g}"))

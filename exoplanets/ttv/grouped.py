@@ -8,7 +8,7 @@ transit. Offsets of hours to days that change slowly compared with k periods
 are kept; faster variations are averaged out within a group.
 
 The steps follow ttv/timing.py, but every fit is made on the raw flux with a
-local quadratic baseline per transit (see local_terms: flattening first would
+local quadratic baseline per transit (timing.local_terms: flattening first would
 take away a good part of a shallow transit):
 1. coarse search of the offset over +-P/2; the best fit of a bump instead of
    a dip is the look-elsewhere null;
@@ -25,50 +25,9 @@ which most groups are detected: the best time resolution the data allow.
 import numpy as np
 import pandas as pd
 
-from .timing import _robust_std
+from .timing import _robust_std, local_terms
 
 GROUP_SIZES = (2, 3, 4, 6, 8, 12, 16, 24, 32)
-
-
-def local_terms(t, f, template, grid, stretch, cadence, half_window, use):
-    """Free-depth transit fit with a local quadratic baseline, for every trial mid-time in `grid`.
-
-    Model within +-half_window of the trial: quadratic baseline minus
-    depth x shape (shape peaks at 1). Returns A = -<P s, P f>, B = <P s, P s>
-    with the baseline projected out (not yet divided by the noise variance):
-    Delta chi^2 = A^2 / B for A > 0, and A < 0 is the same fit to a bump, the
-    look-elsewhere null. Fitting the baseline on the raw flux keeps the full
-    depth of shallow transits, which a running-filter flattening partly
-    removes (by ~2x in depth for a 7 h transit and a 1.2 d filter).
-    Trials whose in-transit part, or either side of the baseline, has too few
-    points get A = B = 0. use: points that may enter (flares excluded).
-    """
-    dur = stretch * template.duration
-    width = int(2 * half_window / cadence) + 3
-    idx = np.searchsorted(t, grid - half_window)[:, None] + np.arange(width)[None, :]
-    valid = idx < len(t)
-    idx = np.minimum(idx, len(t) - 1)
-    dt = t[idx] - grid[:, None]
-    valid &= (np.abs(dt) <= half_window) & use[idx]
-    w = valid.astype(float)
-    s = np.where(valid, (1.0 - template(dt, stretch)) / template.depth, 0.0)
-    y = np.where(valid, f[idx], 0.0)
-    u = dt / half_window
-    X = np.stack([w, w * u, w * u**2], axis=2)                          # (G, W, 3)
-    xtx = np.einsum("gwi,gwj->gij", X, X) + 1e-9 * np.eye(3)
-    xts = np.einsum("gwi,gw->gi", X, s)
-    xty = np.einsum("gwi,gw->gi", X, y)
-    sol_s = np.linalg.solve(xtx, xts[..., None])[..., 0]
-    A = -(np.sum(s * y, axis=1) - np.sum(sol_s * xty, axis=1))
-    B = np.sum(s * s, axis=1) - np.sum(sol_s * xts, axis=1)
-    quarter = 0.25 * dur / cadence
-    n_in = np.sum(valid & (np.abs(dt) <= 0.25 * dur), axis=1)
-    n_left = np.sum(valid & (dt < -0.5 * dur), axis=1)
-    n_right = np.sum(valid & (dt > 0.5 * dur), axis=1)
-    bad = (n_in < quarter) | (n_left < quarter) | (n_right < quarter) | (B <= 0)
-    A[bad] = 0.0
-    B[bad] = 0.0
-    return A, B
 
 
 def epoch_terms(time, flux, flux_flat, template, period, t0, duration, stretches, step, cadence):
@@ -261,7 +220,7 @@ def flag_group_displaced(groups, offsets, duration, n_neighbours=2):
     if len(ok) < 2 * n_neighbours:
         return
     off = ok.offset.values
-    main_level = np.median(off)
+    main_level = np.percentile(off, 50, method="nearest")
 
     def check(i, expected):
         g = int(np.argmin(np.abs(offsets - expected)))
@@ -273,7 +232,7 @@ def flag_group_displaced(groups, offsets, duration, n_neighbours=2):
 
     for k, i in enumerate(ok.index):
         neighbours = np.r_[off[max(k - n_neighbours, 0):k], off[k + 1:k + 1 + n_neighbours]]
-        expected = np.median(neighbours)
+        expected = np.percentile(neighbours, 50, method="nearest")    # a level, not the midpoint of two
         if abs(off[k] - expected) > 2 * duration:
             verdict = check(i, expected)
             if verdict:

@@ -74,6 +74,42 @@ def test_sensitivity_dropout_flagged_as_step():
     assert len(row) == 1 and row.flag.iloc[0] == "step", res[["tc", "dchi2", "dchi2_step", "flag"]]
 
 
+def _flagged(ttv, extra=None):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from measure_oc import flag_displaced
+    from ttv.anomaly import oc_metrics
+    from ttv.oc import o_minus_c
+    time, flux, flux_flat, template, epochs, true_tc = synthetic(ttv)
+    if extra is not None:
+        flux, flux_flat = flux * extra(time), flux_flat * extra(time)
+    res = measure_transit_times(time, flux, flux_flat, template, 20.0, 5.0, template.duration)
+    res["oc"] = o_minus_c(res.epoch, res.tc, 5.0, 20.0)
+    flag_displaced(res, time, flux, template, 5.0, 20.0, template.duration)
+    return res, oc_metrics(res, 20.0, template.duration)
+
+
+def test_real_shifts_are_kept():
+    """A jump of the transit times, or one transit moved by 0.8 d, must stay "ok" (the target of the project)."""
+    res, m = _flagged(lambda n: np.where(n >= 35, 0.6, 0.0))
+    assert m["category"] == "large" and (res.flag == "second_event").sum() == 0, res.flag.value_counts()
+    res, m = _flagged(lambda n: np.where(n == 30, 0.8, 0.0))
+    assert res.loc[res.epoch == 30, "displaced"].iloc[0], res[res.epoch == 30]
+
+
+def test_interleaved_second_eclipse():
+    """Two similar eclipses 3.7 d apart (eccentric binary, not P/2): a window that picks either one
+    must not turn into a large O-C."""
+    second = TransitTemplate(20.0, rp=0.041, a=25.0, b=0.3)
+    rng = np.random.default_rng(7)
+    deeper = rng.random(80) < 0.4                       # epochs where the second eclipse is a bit deeper
+    def extra(t):
+        n = np.round((t - 8.7) / 20.0).astype(int)
+        f = second(t - (8.7 + 20.0 * n))
+        return np.where(deeper[np.clip(n, 0, 79)], f, 1.0 - (1.0 - f) * 0.9)
+    res, m = _flagged(lambda n: 0 * n, extra)
+    assert m["category"] in ("linear", "half_period_mix"), (m["category"], res.flag.value_counts())
+
+
 def test_linear_ephemeris():
     epoch = np.arange(50)
     tc = 3.0 + 7.5 * epoch

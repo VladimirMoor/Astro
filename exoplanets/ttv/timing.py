@@ -2,19 +2,22 @@
 
 Two stages per transit:
 
-1. Coarse search: slide the template over the flattened light curve within
-   +-search_halfwidth of the predicted time. By default the windows are
-   +-P/2, so they tile the whole light curve and transits shifted by many
-   hours or days are still found (a narrow window around the linear
-   ephemeris would silently miss them).
-2. Refinement: fit template x quadratic baseline to the raw (non-flattened)
-   flux in a short chunk around the coarse time, on a fine grid of trial
-   mid-times. The mid-time and its error come from the chi^2 curve.
+1. Coarse search: a free-depth transit with a local quadratic baseline is
+   fitted to the raw flux at every trial mid-time within +-search_halfwidth
+   of the predicted time (local_terms). By default the windows are +-P/2,
+   so they tile the whole light curve and transits shifted by many hours or
+   days are still found (a narrow window around the linear ephemeris would
+   silently miss them). Fitting the raw flux keeps the full depth of shallow
+   transits; a running-filter flattening without a transit mask (which needs
+   the transit times we are looking for) removes up to half of it.
+2. Refinement: the same model in a short chunk around the coarse time, on a
+   fine grid of trial mid-times. The mid-time and its error come from the
+   chi^2 curve.
 
 Look-elsewhere: the wider the window, the deeper the best pure-noise dip.
-The same coarse search on the flux mirrored around 1 (dips become bumps and
-vice versa) gives an empirical noise level for that window, `dchi2_null`.
-A transit must beat it by `null_ratio`.
+The best fit of a bump instead of a dip over the same window gives an
+empirical noise level for that window, `dchi2_null`. A transit must beat it
+by `null_ratio`.
 
 Epoch numbers come from the predicted ephemeris, so they are unambiguous
 only while |O-C| < P/2.
@@ -28,52 +31,69 @@ def _robust_std(x):
     return 1.4826 * np.median(np.abs(x - np.median(x)))
 
 
-def filter_terms(t, f_flat, template, grid, stretch, cadence):
-    """Matched-filter sums for trial mid-times `grid`: sum(shape x dip), sum(shape^2).
+def local_terms(t, f, template, grid, stretch, cadence, half_window, use):
+    """Free-depth transit fit with a local quadratic baseline, for every trial mid-time in `grid`.
 
-    Only points under the (stretched) template contribute. Trials whose
-    in-transit part is less than half covered by data get zero for both:
-    next to gaps a few noisy points mimic a dip too easily. The free-depth
-    Delta chi^2 of a trial is sdd^2 / sss / sigma^2 (for sdd > 0), and sums of
-    sdd and sss over several transits give the Delta chi^2 of a common depth.
+    Model within +-half_window of the trial: quadratic baseline minus
+    depth x shape (shape peaks at 1). Returns A = -<P s, P f>, B = <P s, P s>
+    with the baseline projected out (not yet divided by the noise variance):
+    Delta chi^2 = A^2 / B for A > 0, and A < 0 is the same fit to a bump, the
+    look-elsewhere null. Fitting the baseline on the raw flux keeps the full
+    depth of shallow transits, which a running-filter flattening partly
+    removes (by ~2x in depth for a 7 h transit and a 1.2 d filter).
+    Trials whose in-transit part, or either side of the baseline, has too few
+    points get A = B = 0. use: points that may enter (flares excluded).
     """
-    half = 0.5 * stretch * template.duration
-    width = int(2 * half / cadence) + 3
-    idx = np.searchsorted(t, grid - half)[:, None] + np.arange(width)[None, :]
+    dur = stretch * template.duration
+    width = int(2 * half_window / cadence) + 3
+    idx = np.searchsorted(t, grid - half_window)[:, None] + np.arange(width)[None, :]
     valid = idx < len(t)
     idx = np.minimum(idx, len(t) - 1)
     dt = t[idx] - grid[:, None]
-    valid &= np.abs(dt) <= half
-    shape = np.where(valid, 1.0 - template(dt, stretch), 0.0)          # template dip, >= 0
-    dip = np.where(valid, 1.0 - f_flat[idx], 0.0)
-    sdd = np.sum(shape * dip, axis=1)
-    sss = np.sum(shape**2, axis=1)
-    n_in = np.sum(valid & (np.abs(dt) <= 0.5 * half), axis=1)
-    low = n_in < 0.25 * stretch * template.duration / cadence
-    sdd[low] = 0.0
-    sss[low] = 0.0
-    return sdd, sss
+    valid &= (np.abs(dt) <= half_window) & use[idx]
+    w = valid.astype(float)
+    s = np.where(valid, (1.0 - template(dt, stretch)) / template.depth, 0.0)
+    y = np.where(valid, f[idx], 0.0)
+    u = dt / half_window
+    X = np.stack([w, w * u, w * u**2], axis=2)                          # (G, W, 3)
+    xtx = np.einsum("gwi,gwj->gij", X, X) + 1e-9 * np.eye(3)
+    xts = np.einsum("gwi,gw->gi", X, s)
+    xty = np.einsum("gwi,gw->gi", X, y)
+    sol_s = np.linalg.solve(xtx, xts[..., None])[..., 0]
+    A = -(np.sum(s * y, axis=1) - np.sum(sol_s * xty, axis=1))
+    B = np.sum(s * s, axis=1) - np.sum(sol_s * xts, axis=1)
+    quarter = 0.25 * dur / cadence
+    n_in = np.sum(valid & (np.abs(dt) <= 0.25 * dur), axis=1)
+    n_left = np.sum(valid & (dt < -0.5 * dur), axis=1)
+    n_right = np.sum(valid & (dt > 0.5 * dur), axis=1)
+    bad = (n_in < quarter) | (n_left < quarter) | (n_right < quarter) | (B <= 0)
+    A[bad] = 0.0
+    B[bad] = 0.0
+    return A, B
 
 
-def _coarse_search(t, f_flat, template, t_pred, halfwidth, step, stretches, cadence):
-    """Best (mid-time, stretch) in the window by Delta chi^2 against a flat line.
+def _coarse_search(t, f, f_flat, template, t_pred, halfwidth, step, stretches, cadence, half_window):
+    """Best (mid-time, stretch) in the window by Delta chi^2 against the baseline alone.
 
-    Matched filter with free depth (see filter_terms): for every trial the
-    transit depth is solved analytically, so shallower or deeper transits than
-    the template are still found.
-    Returns (tc, dchi2, at_window_edge, stretch, depth_scale).
+    Free-depth transit with a local quadratic baseline on the raw flux at
+    every trial (local_terms). The best fit of a bump instead of a dip over
+    the same window is the look-elsewhere null.
+    Returns (tc, dchi2, at_window_edge, stretch, depth, dchi2_null).
     """
     grid = np.arange(t_pred - halfwidth, t_pred + halfwidth + step, step)
     sigma = _robust_std(f_flat)
+    use = f_flat < 1.0 + 4.0 * sigma                     # flares: transits never go up
     best = (grid[len(grid) // 2], 0.0, False, 1.0, 0.0)
+    null = 0.0
     for s in stretches:
-        sdd, sss = filter_terms(t, f_flat, template, grid, s, cadence)
+        A, B = local_terms(t, f, template, grid, s, cadence, half_window, use)
         with np.errstate(invalid="ignore", divide="ignore"):
-            dchi2 = np.where((sdd > 0) & (sss > 0), sdd**2 / sss, 0.0) / sigma**2
+            dchi2 = np.where((A > 0) & (B > 0), A**2 / B, 0.0) / sigma**2
+            null = max(null, float(np.max(np.where((A < 0) & (B > 0), A**2 / B, 0.0))) / sigma**2)
         i = np.argmax(dchi2)
         if dchi2[i] > best[1]:
-            best = (grid[i], dchi2[i], i == 0 or i == len(grid) - 1, s, sdd[i] / sss[i])
-    return best
+            best = (grid[i], dchi2[i], i == 0 or i == len(grid) - 1, s, A[i] / B[i])
+    return (*best, null)
 
 
 def _refine(t, f, shape, tc0, duration, step):
@@ -153,7 +173,8 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
     """
     cadence = cadence or np.median(np.diff(time))
     search_halfwidth = min(search_halfwidth or 0.5 * period, 0.5 * period)
-    coarse_step = coarse_step or cadence / 4
+    coarse_step = coarse_step or cadence / 2
+    half_window = 2.0 * max(stretches) * duration
 
     n_first = int(np.ceil((time.min() - t0) / period - 0.5))
     n_last = int(np.floor((time.max() - t0) / period + 0.5))
@@ -163,18 +184,14 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
         row = {"epoch": n, "t_pred": t_pred, "tc": np.nan, "tc_err": np.nan, "depth": np.nan,
                "stretch": np.nan, "dchi2": np.nan, "dchi2_step": np.nan, "dchi2_coarse": np.nan, "dchi2_null": np.nan,
                "n_in": 0, "flag": "no_data"}
-        sel = np.abs(time - t_pred) <= search_halfwidth + 2 * duration
+        sel = np.abs(time - t_pred) <= search_halfwidth + half_window
         if sel.sum() < duration / cadence:
             rows.append(row)
             continue
 
-        t_sel, f_sel = time[sel], flux_flat[sel]
-        tc0, dchi2_coarse, edge, s, _ = _coarse_search(t_sel, f_sel, template, t_pred, search_halfwidth,
-                                                       coarse_step, stretches, cadence)
-        # flares and other upward outliers would inflate the null; transits never go up, so clip them
-        f_null = 2.0 - np.minimum(f_sel, 1.0 + 4.0 * _robust_std(f_sel))
-        dchi2_null = _coarse_search(t_sel, f_null, template, t_pred, search_halfwidth,
-                                    coarse_step, stretches, cadence)[1]
+        tc0, dchi2_coarse, edge, s, _, dchi2_null = _coarse_search(
+            time[sel], flux[sel], flux_flat[sel], template, t_pred, search_halfwidth,
+            coarse_step, stretches, cadence, half_window)
         dur = s * duration
         n_in = int(np.sum(np.abs(time - tc0) <= 0.5 * dur))
         row.update(stretch=s, dchi2_coarse=dchi2_coarse, dchi2_null=dchi2_null, n_in=n_in)

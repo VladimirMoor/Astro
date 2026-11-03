@@ -39,24 +39,30 @@ Synthetic injection-recovery checks:
 ## How timing works
 
 - `ttv/lightcurve.py`: Kepler PDCSAP quarters, normalised and stitched; sigma-clipped
-  Savitzky-Golay flattening (no transit mask, so no ephemeris needed); masking of
-  data next to gaps (thermal ramps).
+  Savitzky-Golay flattening, used only for the noise level, flares and plots (without a
+  transit mask it removes up to half the depth of a shallow transit); masking of data next
+  to gaps (thermal ramps).
 - `ttv/eclipses.py`: masking eclipses of a binary host.
 - `ttv/model.py`: batman transit template integrated over the 29.4 min exposure;
   can be stretched in time to try other durations.
 - `ttv/timing.py`, per transit:
-  1. coarse matched-filter search (free depth, several durations) over a window of +-P/2
-     around the predicted time, so the windows tile the light curve and shifts of hours
-     or days are found, not lost;
-  2. fine fit of quadratic baseline minus depth x template on the raw flux; error from
-     Delta chi^2 = 1, inflated by the reduced chi^2;
+  1. coarse search over a window of +-P/2 around the predicted time, so the windows tile
+     the light curve and shifts of hours or days are found, not lost: at every trial time
+     a local quadratic baseline minus depth x template (free depth, several durations) is
+     fitted to the raw flux;
+  2. fine fit of the same model on a fine grid; error from Delta chi^2 = 1, inflated by
+     the reduced chi^2;
   3. checks, giving a `flag` per epoch:
-     - `weak`: below Delta chi^2 = 25, or not 1.5x above the best "anti-transit" found by
-       the same search on the mirrored flux (look-elsewhere control for wide windows);
+     - `weak`: below Delta chi^2 = 25, or not 1.5x above the best bump (instead of a dip)
+       in the same window (look-elsewhere control for wide windows);
      - `step`: a drop with exponential recovery (Kepler sensitivity dropout) fits nearly
        as well as a transit;
      - `edge`, `low_coverage`, `no_data`.
 - `ttv/oc.py`: weighted linear ephemeris and O-C.
+- `scripts/measure_oc.py: flag_displaced`: a transit far from its neighbours is `gap_alias`
+  (no data where it should be), `second_event` (a dip there too: two events in the window,
+  e.g. both eclipses of a binary) or `displaced` (data without a dip where it should be:
+  a real shift, the target of the project).
 
 Times are BKJD = BJD_TDB - 2454833 throughout.
 
@@ -65,12 +71,12 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 | Control | Result |
 |---|---|
 | Kepler-88 b (hour-scale TTV) | 116 transits, O-C half-amplitude 12.2 h (published ~12 h), median error 2.3 min; per transit against Holczer et al. 2016: all 116 matched, mean offset -0.07 min, scatter 1.4 min |
-| Kepler-413 b (day-scale, circumbinary) | all 8 published transits located, 5 above threshold, 0 false alarms; timing within 0.4-2.6 sigma of Kostov et al. 2014; O-C spans -18...+38 h; 2 sensitivity dropouts rejected as `step` |
+| Kepler-413 b (day-scale, circumbinary) | 7 of 8 published transits located, 4 above threshold, 0 false alarms; timing within 0.4-1.0 sigma of Kostov et al. 2014; O-C spans -18...+38 h; one real transit sits exactly on the `step` threshold |
 | Synthetic, +-0.5 d shifts | all recovered with a +-P/2 window; a +-2 h window keeps only 12 of 69 |
 
 | Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h, which is the known triple of Borkovits et al. 2016, at its outer periastron. [Report](results/fp_nt_only/REPORT.md) |
 
-| Sample 1, group timing of the 134 faint KOIs | 7 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 14/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
+| Sample 1, group timing of the 134 faint KOIs | 6 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 15/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
 
 Group timing (`ttv/grouped.py`) for transits too shallow to time one by one: k consecutive transits share
 one offset, searched over +-P/2 with a local quadratic baseline on the raw flux (flattening first would

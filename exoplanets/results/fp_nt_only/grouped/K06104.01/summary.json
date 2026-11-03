@@ -54,6 +54,7 @@
   "frac_half_period": 0.0,
   "depth_median_ppm": 430.50649582895784,
   "depth_scatter": 0.19115886662758547,
+  "n_level_switches": 0,
   "category": "linear",
   "n_single": 0,
   "n_groups": 6

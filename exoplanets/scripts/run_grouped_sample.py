@@ -25,25 +25,14 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from measure_grouped import run_grouped
-from run_sample import _events, _sorted_events, eligible, mask_events
+from run_sample import _events, _sorted_events, eligible, mask_events, maskable
 from ttv.model import template_from_duration
 
 
 def sibling_mask(koi, siblings):
-    """drop(t) for the other KOIs of the star that could pass for this one's transit.
-
-    A sibling much shallower than the target (< 0.3 of its depth) cannot, and is
-    left in. The +-0.25 d TTV allowance of run_sample is capped at 5% of the
-    sibling's period: for a 1.6 d sibling it would mask ~40% of the light
-    curve (Kepler-9 d against Kepler-9 b).
-    """
-    events = []
-    for s in siblings:
-        if np.isfinite(koi["koi_depth"]) and np.isfinite(s["koi_depth"]) and s["koi_depth"] < 0.3 * koi["koi_depth"]:
-            continue
-        times, _ = _events(s["koi_period"], s["koi_time0bk"], s["koi_duration"] / 24)
-        halves = np.full(times.shape, 0.75 * s["koi_duration"] / 24 + min(0.25, 0.05 * s["koi_period"]))
-        events.append(_sorted_events(times, halves))
+    """drop(t) for the other KOIs of the star that could pass for this one's transit (as in run_sample)."""
+    events = [_sorted_events(*_events(o["koi_period"], o["koi_time0bk"], o["koi_duration"] / 24))
+              for o in siblings if maskable(koi["koi_depth"], o["koi_depth"])]
     return mask_events(events) if events else None
 
 

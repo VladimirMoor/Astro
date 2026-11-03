@@ -100,12 +100,17 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
     return times, summary
 
 
-def flag_displaced(times, time, flux, template, t0, period, duration, n_neighbours=3):
+def flag_displaced(times, time, flux, template, t0, period, duration, scales=(5, 25)):
     """Check every transit that sits far from its neighbouring epochs.
 
-    The expected position is the linear ephemeris plus the median O-C of the
-    neighbouring transits (so a smooth TTV is followed). For a transit more than
-    two durations away from it:
+    The expected position is the linear ephemeris plus the O-C of the
+    neighbouring transits, n on each side for each n in `scales`: the
+    neighbour value nearest to their median, so that with two interleaved
+    levels (both eclipses of a binary) it is one of the levels and not the
+    midpoint between them. The short scale follows a smooth TTV and catches
+    lone transits; the long one catches a block of epochs at another level
+    (the deeper of two similar eclipses changing from quarter to quarter).
+    For a transit more than two durations away from it:
     - no data at the expected position: the real transit fell in a gap and the
       +-P/2 window returned some other dip -> "gap_alias";
     - a significant dip also at the expected position: the window holds two
@@ -118,10 +123,9 @@ def flag_displaced(times, time, flux, template, t0, period, duration, n_neighbou
     times["displaced"] = False
     cadence = np.median(np.diff(time))
     ok = times[times.flag == "ok"].sort_values("epoch")
-    if len(ok) < 2 * n_neighbours:
+    if len(ok) < 6:
         return
     oc = ok.oc.values
-    main_level = np.median(oc)
 
     def covered(t):
         return np.sum(np.abs(time - t) <= 0.5 * duration) >= 0.5 * duration / cadence
@@ -132,24 +136,20 @@ def flag_displaced(times, time, flux, template, t0, period, duration, n_neighbou
         return dchi2 >= 25 and depth > 0
 
     for k, (i, row) in enumerate(ok.iterrows()):
-        neighbours = np.r_[oc[max(k - n_neighbours, 0):k], oc[k + 1:k + 1 + n_neighbours]]
-        expected_oc = np.median(neighbours)
-        if abs(row.oc - expected_oc) > 2 * duration:
+        for n, scale in enumerate(scales):
+            neighbours = np.r_[oc[max(k - scale, 0):k], oc[k + 1:k + 1 + scale]]
+            expected_oc = np.percentile(neighbours, 50, method="nearest")
+            if abs(row.oc - expected_oc) <= 2 * duration:
+                continue
             t_exp = t0 + period * row.epoch + expected_oc
-            if not covered(t_exp):
+            if covered(t_exp) and dip_at(t_exp, row):
+                times.loc[i, ["flag", "displaced"]] = ["second_event", False]
+                break
+            if n == 0 and not covered(t_exp):
                 times.loc[i, "flag"] = "gap_alias"
-            elif dip_at(t_exp, row):
-                times.loc[i, "flag"] = "second_event"
-            else:
-                times.loc[i, "displaced"] = True
-            continue
-        # A whole block of epochs can sit at another level (e.g. the deeper of two similar
-        # eclipses changes from quarter to quarter); neighbours then agree with each other.
-        # A dip at the main level as well means two events, not a shifted one.
-        if abs(row.oc - main_level) > 2 * duration:
-            t_main = t0 + period * row.epoch + main_level
-            if covered(t_main) and dip_at(t_main, row):
-                times.loc[i, "flag"] = "second_event"
+                break
+            if n == 0:
+                times.loc[i, "displaced"] = True      # a candidate shift, unless the long scale finds a dip
 
 
 def plot(times,time, flux_flat, template, summary, path, reference=None, title=None, show_weak=False):

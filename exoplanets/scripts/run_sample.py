@@ -3,8 +3,8 @@
     .venv/bin/python scripts/run_sample.py samples/fp_nt_only.csv --name fp_nt_only
 
 The sample CSV needs the cumulative-table columns kepoi_name, kepid, koi_period,
-koi_time0bk, koi_duration [h], koi_depth [ppm]. Light curves are downloaded in
-parallel processes and each KOI is processed as soon as its data are in.
+koi_time0bk, koi_duration [h], koi_depth [ppm]. Every star (download and timing
+of its KOIs) is one job for a pool of worker processes.
 Finished KOIs are skipped on rerun, so an interrupted run just continues.
 
 Writes results/<name>/<koi>/ (per-KOI outputs) and results/<name>/summary.jsonl.
@@ -30,11 +30,26 @@ from ttv.anomaly import oc_metrics
 from ttv.lightcurve import load_kepler
 from ttv.model import template_from_duration
 
-def fetch(kic):
-    """Download and cache one star's light curve. Runs in a worker process: the
-    download code swaps sys.stdout, which breaks printing when done in threads."""
-    load_kepler(kic)
-    return kic
+def work(kic, rows, ephemerides, out_root):
+    """Download (or read from the cache) one star's light curve and time its sample KOIs.
+
+    Runs in a worker process: the download code swaps sys.stdout, which breaks
+    printing when done in threads. Returns {koi: record fields}, error or None.
+    """
+    records, error = {}, None
+    skip = {r.kepoi_name: eligible(r) for r in rows.itertuples()}
+    try:
+        load_kepler(kic)
+        for row, times, summary in process_star(kic, rows[[skip[n] is None for n in rows.kepoi_name]],
+                                                ephemerides, out_root):
+            metrics = oc_metrics(times, summary["period"], summary["template"]["duration_hours"] / 24)
+            (out_root / row.kepoi_name / "metrics.json").write_text(json.dumps(metrics, indent=2))
+            records[row.kepoi_name] = dict(status="done", period=summary["period"],
+                                           duration_h=summary["template"]["duration_hours"], **metrics)
+    except Exception as exc:                           # keep going; the error is in the table
+        error = f"error: {type(exc).__name__}: {exc}"[:200]
+        (out_root / "errors.log").open("a").write(f"KIC {kic}\n{traceback.format_exc()}\n")
+    return records, error
 
 
 def eligible(row):
@@ -47,9 +62,19 @@ def eligible(row):
 
 
 def _events(period, t0, duration, span=(120.0, 1600.0)):
-    """Predicted transit times of one KOI with mask half-widths (padded for moderate TTVs)."""
+    """Predicted transit times of one KOI with mask half-widths, padded for moderate TTVs.
+
+    The pad is 0.25 d, but at most 5% of the period: for a 1.6 d sibling a fixed
+    0.25 d would mask ~40% of the light curve (Kepler-9 d against Kepler-9 b).
+    """
     n = np.arange(np.floor((span[0] - t0) / period), np.ceil((span[1] - t0) / period) + 1)
-    return t0 + period * n, np.full(n.shape, 0.75 * duration + 0.25)
+    return t0 + period * n, np.full(n.shape, 0.75 * duration + min(0.25, 0.05 * period))
+
+
+def maskable(target_depth, sibling_depth):
+    """A sibling much shallower than the target (< 0.3 of its depth, ppm) cannot pass
+    for its transit and is not masked; unknown depths are masked."""
+    return not (np.isfinite(target_depth) and np.isfinite(sibling_depth) and sibling_depth < 0.3 * target_depth)
 
 
 def mask_events(events):
@@ -92,6 +117,12 @@ def process_star(kic, rows, ephemerides, out_root):
     """
     others_all = ephemerides[(ephemerides.kepid == kic)].copy()
     others_all = others_all[[eligible(r) is None for r in others_all.itertuples()]]
+    depth = others_all.set_index("kepoi_name").koi_depth
+
+    def masks_for(name):
+        return [_events(o.koi_period, o.koi_time0bk, o.koi_duration / 24) for o in others_all.itertuples()
+                if o.kepoi_name != name and maskable(depth.get(name, np.nan), o.koi_depth)]
+
     if len(others_all) <= 1:
         for row in rows.itertuples():
             times, summary = _run_one(row, kic, out_root / row.kepoi_name, [])
@@ -102,15 +133,12 @@ def process_star(kic, rows, ephemerides, out_root):
     for koi in others_all.itertuples():
         in_sample = rows[rows.kepoi_name == koi.kepoi_name]
         koi_row = in_sample.iloc[0] if len(in_sample) else _as_row(koi)
-        others = [_events(o.koi_period, o.koi_time0bk, o.koi_duration / 24)
-                  for o in others_all.itertuples() if o.kepoi_name != koi.kepoi_name]
-        times, summary = _run_one(koi_row, kic, out_root / "_round1" / koi.kepoi_name, others)
+        times, summary = _run_one(koi_row, kic, out_root / "_round1" / koi.kepoi_name, masks_for(koi.kepoi_name))
         first[koi.kepoi_name] = (times[times.flag == "ok"], summary, koi.koi_duration / 24)
 
     for row in rows.itertuples():
         own_dur = row.koi_duration / 24
-        others = [_events(o.koi_period, o.koi_time0bk, o.koi_duration / 24)
-                  for o in others_all.itertuples() if o.kepoi_name != row.kepoi_name]
+        others = masks_for(row.kepoi_name)
         claimed = [(m.tc.values, np.full(len(m), 0.5 * max(own_dur, dur)))
                    for name, (m, _, dur) in first.items() if name != row.kepoi_name]
         shared = (np.concatenate([c[0] for c in claimed]), np.concatenate([c[1] for c in claimed]))
@@ -129,7 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sample", help="CSV with KOI rows")
     parser.add_argument("--name", required=True, help="results/<name>/")
-    parser.add_argument("--workers", type=int, default=4, help="parallel download processes")
+    parser.add_argument("--workers", type=int, default=4, help="parallel processes (download and timing)")
     parser.add_argument("--limit", type=int, default=None, help="process only the first N KOIs")
     args = parser.parse_args()
 
@@ -157,23 +185,13 @@ def main():
     start = clock.time()
     n_done = 0
     with ProcessPoolExecutor(args.workers) as pool:
-        futures = {pool.submit(fetch, int(kic)): kic for kic in by_kic}
+        futures = {pool.submit(work, int(kic), grp, ephemerides[ephemerides.kepid == kic], out_root): kic
+                   for kic, grp in by_kic.items()}
         for fut in as_completed(futures):
             kic = futures[fut]
             rows = by_kic[kic]
             skip = {r.kepoi_name: eligible(r) for r in rows.itertuples()}
-            records, error = {}, None
-            try:
-                fut.result()
-                for row, times, summary in process_star(kic, rows[[skip[n] is None for n in rows.kepoi_name]],
-                                                        ephemerides, out_root):
-                    metrics = oc_metrics(times, summary["period"], summary["template"]["duration_hours"] / 24)
-                    (out_root / row.kepoi_name / "metrics.json").write_text(json.dumps(metrics, indent=2))
-                    records[row.kepoi_name] = dict(status="done", period=summary["period"],
-                                                   duration_h=summary["template"]["duration_hours"], **metrics)
-            except Exception as exc:                       # keep going; the error is in the table
-                error = f"error: {type(exc).__name__}: {exc}"[:200]
-                (out_root / "errors.log").open("a").write(f"KIC {kic}\n{traceback.format_exc()}\n")
+            records, error = fut.result()
             for row in rows.itertuples():
                 record = {"kepoi_name": row.kepoi_name, "kepid": int(kic), "group": row.group,
                           "koi_period": row.koi_period, "koi_duration_h": row.koi_duration,

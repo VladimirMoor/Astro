@@ -1,0 +1,30 @@
+{
+  "name": "K06609.01",
+  "kic": 5632781,
+  "t0_bkjd": 131.74238275756522,
+  "t0_err": 0.0002998729883860918,
+  "period": 10.995932846735965,
+  "period_err": 4.111554464935435e-06,
+  "n_transits_ok": 43,
+  "flags": {
+    "ok": 43,
+    "second_event": 39,
+    "no_data": 22,
+    "weak": 14,
+    "gap_alias": 12,
+    "edge": 4,
+    "low_coverage": 1
+  },
+  "oc_amplitude_hours": 80.03753367914283,
+  "oc_rms_hours": 47.36974719652169,
+  "median_tc_err_minutes": 2.182752408547084,
+  "chi2_linear_per_dof": 1698438.352504777,
+  "search_halfwidth_days": 5.497966423367982,
+  "template": {
+    "rp": 0.49999999999999994,
+    "a": 8.518651241739983,
+    "b": 1.392235128076036e-11,
+    "duration_hours": 15.384,
+    "depth_ppm": 295156.7701676391
+  }
+}

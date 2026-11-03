@@ -4,6 +4,26 @@ import numpy as np
 import pandas as pd
 
 
+def _level_switches(oc, duration, min_frac=0.2):
+    """How often consecutive O-C points jump between two separate levels.
+
+    Two levels further apart than 2 durations, each with >= min_frac of the
+    points, are two events in the window (both eclipses of an eccentric
+    binary, which need not be P/2 apart) when the points alternate between
+    them; a real jump of the transit times keeps each level in one block of
+    time and switches once or twice. oc in time order. 0 without two levels.
+    """
+    s = np.sort(oc)
+    if len(s) < 5:
+        return 0
+    gaps = np.diff(s)
+    i = int(np.argmax(gaps))
+    if gaps[i] <= 2 * duration or min(i + 1, len(s) - i - 1) < min_frac * len(s):
+        return 0
+    upper = oc > s[i]
+    return int(np.sum(upper[1:] != upper[:-1]))
+
+
 def oc_metrics(times, period, duration, min_ok=8, min_frac_ok=0.5):
     """times: output of measure_transit_times with an `oc` column. duration in days."""
     # windows whose event belongs to another object or fell in a gap say nothing about this one
@@ -64,8 +84,9 @@ def oc_metrics(times, period, duration, min_ok=8, min_frac_ok=0.5):
         "depth_scatter": float(np.std(depth) / np.median(depth)) if np.median(depth) > 0 else np.nan,
     })
 
-    if m["frac_half_period"] > 0.2:
-        cat = "half_period_mix"
+    m["n_level_switches"] = _level_switches(oc, duration)
+    if m["frac_half_period"] > 0.2 or m["n_level_switches"] >= 4:
+        cat = "half_period_mix"         # two events mixed in one ephemeris
     elif chi2_robust < 3:
         cat = "linear"
     elif halfrange >= 1.0:
