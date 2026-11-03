@@ -1,6 +1,7 @@
 """N-body analysis of a TTV planet with an unseen perturber: grid search, MCMC, stability, forecasts.
 
     .venv/bin/python scripts/ttv_nbody.py koi1145 grid       [--workers 10]
+    .venv/bin/python scripts/ttv_nbody.py koi1884_3p grid --seed koi1884   # start from the 2-planet fits
     .venv/bin/python scripts/ttv_nbody.py koi1145 solutions  [--window 15]
     .venv/bin/python scripts/ttv_nbody.py koi1145 ensemble   [--window 4]
     .venv/bin/python scripts/ttv_nbody.py koi1145 mcmc       [--steps 60000] [--resume]
@@ -39,7 +40,7 @@ from scipy.optimize import least_squares
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ttv.nbody import M_EARTH, M_JUP, TTVSystem, load_times
+from ttv.nbody import M_EARTH, M_JUP, TTVSystem, load_groups, load_times
 
 H = ROOT / "results" / "holczer_flagged"
 SYSTEMS = {
@@ -47,6 +48,11 @@ SYSTEMS = {
                 "planets": {"K01145.01": (H / "K01145.01", H / "K01145.01" / "holczer_times.csv", (1.0, 40.0))}},
     "koi1884": {"star_mass": 0.838,
                 "planets": {"K01884.01": (H / "K01884.01", H / "K01884.01" / "holczer_times.csv", (2.0, 60.0))}},
+    # with the inner candidate .02 (4.78 d, 1.7 R_Earth), timed in groups of 32 transits
+    "koi1884_3p": {"star_mass": 0.838,
+                   "planets": {"K01884.01": (H / "K01884.01", H / "K01884.01" / "holczer_times.csv", (2.0, 60.0))},
+                   "grouped": {"K01884.02": (ROOT / "results" / "nbody" / "koi1884" / "K01884.02" / "group_times.csv",
+                                             (1.0, 15.0))}},
 }
 BKJD_2026, BKJD_2029 = 6208.5, 7304.5
 SYSTEM = None
@@ -56,7 +62,9 @@ def make_system(name):
     cfg = SYSTEMS[name]
     observed = {k: load_times(d, extra) for k, (d, extra, _) in cfg["planets"].items()}
     bounds = {k: mb for k, (_, _, mb) in cfg["planets"].items()}
-    return TTVSystem(cfg["star_mass"], observed, bounds)
+    grouped = {k: load_groups(path) for k, (path, _) in cfg.get("grouped", {}).items()}
+    bounds.update({k: mb for k, (_, mb) in cfg.get("grouped", {}).items()})
+    return TTVSystem(cfg["star_mass"], observed, bounds, grouped=grouped)
 
 
 def _init(name):
@@ -91,6 +99,48 @@ def grid(name, out, workers):
     lo[-1], hi[-1] = 1e-4, 1e-3
     r = least_squares(s.residuals, np.clip(no_x, lo + 1e-9, hi - 1e-9), bounds=(lo, hi), x_scale="jac")
     (out / "no_perturber.json").write_text(json.dumps({"chi2": float(np.sum(r.fun**2)), "n": len(r.fun)}))
+
+
+def fit_seeded(job):
+    """Refit from a full parameter vector (a solution of a smaller system with planets added)."""
+    x0, PX = np.array(job[0]), job[1]
+    lo, hi = SYSTEM.bounds(PX)
+    x0 = np.clip(x0, lo + 1e-9, hi - 1e-9)
+    try:
+        r = least_squares(SYSTEM.residuals, x0, bounds=(lo, hi), x_scale="jac", max_nfev=1500)
+    except Exception as exc:
+        return {"PX0": PX, "error": str(exc)[:100]}
+    return {"PX0": PX, "phase0": None, "mX0": float(x0[-1]), "chi2": float(np.sum(r.fun**2)), "n": len(r.fun),
+            "p": r.x.tolist(), "megno": SYSTEM.megno(r.x)}
+
+
+def seeded_grid(name, out, seed, workers, delta=40.0):
+    """Start from every fit of the system `seed` within chi2 < best + delta and insert the planets that
+    `seed` lacks (at their reference ephemeris, small mass, circular), then refit everything."""
+    s = make_system(name)
+    base = make_system(seed)
+    g = pd.read_json(ROOT / "results" / "nbody" / seed / "grid.jsonl", lines=True)
+    g = g[g.chi2 < g.chi2.min() + delta]
+    jobs = []
+    for _, row in g.iterrows():
+        old = dict(zip(base.names + ["X"], np.array(row.p).reshape(-1, 5)))
+        x = []
+        for pname in s.names:
+            if pname in old:
+                x += list(old[pname])
+            else:
+                T0, P = s.ephem[pname]
+                T0 = T0 + P * np.ceil((s.t_start + 0.5 * P - T0) / P)
+                x += [P, T0, 0.0, 0.0, float(np.sqrt(np.prod(s.mass_bounds[pname])))]
+        x += list(old["X"])
+        jobs.append((x, float(old["X"][0])))
+    print(f"{len(jobs)} seeds from {seed}", flush=True)
+    with Pool(workers, initializer=_init, initargs=(name,)) as pool, (out / "grid.jsonl").open("w") as fh:
+        for i, res in enumerate(pool.imap_unordered(fit_seeded, jobs)):
+            fh.write(json.dumps(res) + "\n")
+            if i % 20 == 0:
+                print(f"{i}/{len(jobs)}", flush=True)
+    (out / "no_perturber.json").write_text((ROOT / "results" / "nbody" / seed / "no_perturber.json").read_text())
 
 
 def forecast(s, p, inc_X=90.0):
@@ -217,7 +267,7 @@ def mcmc(name, out, steps, walkers, workers, resume):
         p0 = previous["chain"][-1]
     else:
         rng = np.random.default_rng(5)
-        dof = sum(len(t) for t, _ in s.observed.values()) - s.n_params
+        dof = s.n_obs - s.n_params
         theta0 = np.append(start, np.log(np.sqrt(max(best.chi2 / dof, 1.0))))
         scale = np.abs(theta0) * 1e-6 + np.tile([1e-5, 1e-3, 0.01, 0.01, 0.5], len(theta0) // 5 + 1)[:len(theta0)]
         scale[-1] = 0.02
@@ -358,7 +408,7 @@ def ensemble(name, out, window):
     s = make_system(name)
     sol = pd.read_csv(out / "solutions.csv")
     best = sol.chi2.min()
-    dof = sum(len(t) for t, _ in s.observed.values()) - s.n_params
+    dof = s.n_obs - s.n_params
     red = max(best / dof, 1.0)
     use = sol[sol.megno.between(1.0, 2.2) & (sol.chi2 < best + window * red)]
     T0, P = s.ephem[s.names[0]]
@@ -392,10 +442,13 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--samples", type=int, default=300)
     parser.add_argument("--orbits", type=float, default=1e7)
+    parser.add_argument("--seed", default=None, help="grid: start from the fits of this (smaller) system instead")
     args = parser.parse_args()
     out = ROOT / "results" / "nbody" / args.system
     out.mkdir(parents=True, exist_ok=True)
-    if args.step == "grid":
+    if args.step == "grid" and args.seed:
+        seeded_grid(args.system, out, args.seed, args.workers)
+    elif args.step == "grid":
         grid(args.system, out, args.workers)
     elif args.step == "solutions":
         solutions(args.system, out, args.window)

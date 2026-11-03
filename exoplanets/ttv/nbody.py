@@ -33,19 +33,33 @@ def load_times(result_dir, extra=None, min_gap_days=5.0):
     return tc[order], err[order]
 
 
+def load_groups(path):
+    """Group timing (scripts/measure_grouped.py, group_times.csv) of a planet too shallow to time
+    transit by transit: each ok group of epochs first..last shares one offset from a reference
+    linear ephemeris. Returns (first, last, offset, err, t0, P) with that ephemeris."""
+    g = pd.read_csv(path)
+    g = g[g.flag == "ok"]
+    P, t0 = np.polyfit(g.epoch, g.tc - g.offset, 1)
+    return (g.epoch_first.values, g.epoch_last.values, g.offset.values, g.offset_err.values, t0, P)
+
+
 class TTVSystem:
-    """observed: {name: (tc, err)} for the transiting planets; mass_bounds: {name: (lo, hi)} in M_Earth."""
+    """observed: {name: (tc, err)} for the transiting planets timed one transit at a time;
+    grouped: {name: load_groups(...)} for planets timed in groups; mass_bounds: {name: (lo, hi)} in M_Earth."""
 
     def __init__(self, star_mass, observed, mass_bounds, x_mass_bounds=(1.0, 2.0e4), t_start=None, t_end=None,
-                 ecc_max=0.4):
+                 ecc_max=0.4, grouped=None):
         self.star_mass = star_mass
-        self.names = list(observed)
+        self.grouped = grouped or {}
+        self.names = list(observed) + list(self.grouped)
         self.observed = observed
         self.mass_bounds = mass_bounds
         self.x_mass_bounds = x_mass_bounds
         self.ecc_max = ecc_max
-        first = min(tc.min() for tc, _ in observed.values())
-        last = max(tc.max() for tc, _ in observed.values())
+        spans = [(tc.min(), tc.max()) for tc, _ in observed.values()]
+        spans += [(t0 + P * first.min(), t0 + P * last.max()) for first, last, _, _, t0, P in self.grouped.values()]
+        first = min(a for a, _ in spans)
+        last = max(b for _, b in spans)
         self.t_start = t_start if t_start is not None else first - 40.0
         self.t_end = t_end if t_end is not None else last + 150.0
         self.ephem = {}
@@ -55,7 +69,10 @@ class TTVSystem:
             n = np.round((tc - tc[0]) / P0)
             P, T0 = np.polyfit(n, tc, 1, w=1 / err)
             self.ephem[name] = (T0, P)
+        for name, (_, _, _, _, t0, P) in self.grouped.items():
+            self.ephem[name] = (t0, P)
         self.n_params = 5 * (len(self.names) + 1)
+        self.n_obs = sum(len(tc) for tc, _ in observed.values()) + sum(len(g[0]) for g in self.grouped.values())
 
     # --- parameters -------------------------------------------------------------------
     def mean_anomaly(self, P, T0, sc, ss):
@@ -111,7 +128,7 @@ class TTVSystem:
         return {labels[order[i]]: np.sort(tt[good & (idx == i)]) for i in range(len(planets))}
 
     def residuals(self, p, inc_X=90.0, node_X=0.0):
-        n_obs = sum(len(tc) for tc, _ in self.observed.values())
+        n_obs = self.n_obs
         if any(p[5 * k + 2] ** 2 + p[5 * k + 3] ** 2 >= 0.9 for k in range(len(p) // 5)):
             return np.full(n_obs, 1e3)
         try:
@@ -127,6 +144,16 @@ class TTVSystem:
             i = np.clip(np.searchsorted(mt, tc), 1, len(mt) - 1)
             nearest = np.where(np.abs(tc - mt[i - 1]) < np.abs(tc - mt[i]), mt[i - 1], mt[i])
             res.append((tc - nearest) / err)
+        for name, (first, last, offset, err, t0, P) in self.grouped.items():
+            mt = model[name]
+            r = np.full(len(first), 1e3)
+            if len(mt) >= 2:
+                for i, (a, b) in enumerate(zip(first, last)):
+                    lin = t0 + P * np.arange(a, b + 1)
+                    j = np.clip(np.searchsorted(mt, lin), 1, len(mt) - 1)
+                    nearest = np.where(np.abs(lin - mt[j - 1]) < np.abs(lin - mt[j]), mt[j - 1], mt[j])
+                    r[i] = (np.mean(nearest - lin) - offset[i]) / err[i]
+            res.append(r)
         return np.concatenate(res)
 
     def megno(self, p, orbits=1e5, inc_X=90.0, node_X=0.0):

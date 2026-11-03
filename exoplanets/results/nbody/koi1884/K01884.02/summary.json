@@ -1,0 +1,76 @@
+{
+  "name": "K01884.02",
+  "kic": 4851530,
+  "k": 32,
+  "tried": [
+    {
+      "k": 2,
+      "n_groups": 99,
+      "n_ok": 0
+    },
+    {
+      "k": 3,
+      "n_groups": 66,
+      "n_ok": 0
+    },
+    {
+      "k": 4,
+      "n_groups": 50,
+      "n_ok": 1
+    },
+    {
+      "k": 6,
+      "n_groups": 33,
+      "n_ok": 0
+    },
+    {
+      "k": 8,
+      "n_groups": 25,
+      "n_ok": 2
+    },
+    {
+      "k": 12,
+      "n_groups": 17,
+      "n_ok": 1
+    },
+    {
+      "k": 16,
+      "n_groups": 12,
+      "n_ok": 2
+    },
+    {
+      "k": 24,
+      "n_groups": 8,
+      "n_ok": 4
+    },
+    {
+      "k": 32,
+      "n_groups": 6,
+      "n_ok": 5
+    }
+  ],
+  "t0_bkjd": 355.4569025147794,
+  "period": 4.774986434095176,
+  "duration_h": 2.1839999999999993,
+  "n_epochs_data": 6,
+  "n_ok": 5,
+  "n_gap_alias": 0,
+  "n_second_event": 0,
+  "n_displaced": 0,
+  "frac_ok": 0.8333333333333334,
+  "oc_halfrange_h": 0.10447974782182426,
+  "oc_halfrange_dur": 0.04783871237263017,
+  "oc_halfrange_period": 0.0009116932343147622,
+  "oc_rms_h": 0.0857228628910184,
+  "median_err_min": 5.171416814093732,
+  "chi2_dof": 1.928872701616427,
+  "chi2_robust": 2.6718477309954283,
+  "n_outliers": 0,
+  "frac_half_period": 0.0,
+  "depth_median_ppm": 511.1662976231583,
+  "depth_scatter": 0.12633940150914943,
+  "n_level_switches": 0,
+  "category": "linear",
+  "n_single": 0,
+  "n_groups": 6
+}
