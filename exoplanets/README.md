@@ -78,11 +78,19 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 
 | Sample 1, group timing of the 135 faint KOIs | 6 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 15/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
 
-| Sample 2: 205 shallow (<= 3%) KOI false positives "stellar eclipse" | no day-scale anomaly; 25 eclipsing binaries with timing variations: all 11 strong ones are known triples (Borkovits et al. 2016), K00190.01 (269 d, ~4 min) and K06017.01 (parabola, dP/dt ~ -2 s/yr) are in no triple catalogue. [Report](results/fp_ss_shallow/REPORT.md) |
+| Sample 2: 205 shallow (<= 3%) KOI false positives "stellar eclipse" | no day-scale anomaly; 25 eclipsing binaries with timing variations: all 11 strong ones are known triples (Borkovits et al. 2016), K00190.01 (outer orbit ~270 d, ~5 min; third star seen by SOPHIE, orbit unpublished) and K06017.01 (companion with P3 > ~4-6 yr: same curvature in secondary eclipses, turnover confirmed with TESS) are in no triple catalogue. [Report](results/fp_ss_shallow/REPORT.md) |
 
 Group timing (`ttv/grouped.py`) for transits too shallow to time one by one: k consecutive transits share
 one offset, searched over +-P/2 with a local quadratic baseline on the raw flux (flattening first would
 remove up to half the depth of a shallow transit); the smallest k that works is chosen per target.
+
+TESS continuation of a Kepler O-C (`scripts/tess_eclipse_times.py`, per eclipse and per sector) and a
+third-body light-travel-time fit (`scripts/ltte_fit.py`):
+
+```bash
+.venv/bin/python scripts/tess_eclipse_times.py results/fp_ss_shallow/K00190.01
+.venv/bin/python scripts/ltte_fit.py results/fp_ss_shallow/K00190.01 --p3 120 2000
+```
 
 ```bash
 .venv/bin/python scripts/measure_grouped.py K06104.01

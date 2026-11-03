@@ -82,9 +82,10 @@ def flatten(time, flux, window_days=1.0, cadence=KEPLER_LONG_CADENCE):
     """Remove slow trends with a sigma-clipped Savitzky-Golay filter.
 
     Transits are clipped away from the trend fit by the iterative sigma clipping,
-    so no transit mask (and no ephemeris) is needed. Used only for the coarse
-    transit search and for stacking; precise timing uses the raw flux with a
-    local polynomial baseline.
+    so no transit mask (and no ephemeris) is needed, but a shallow transit is
+    still partly removed. Used for the noise level, flares and stacking; timing
+    uses the raw flux with a local polynomial baseline. cadence: of the data
+    (the window is set in points), e.g. 200 s / 86400 for TESS FFIs.
     """
     import lightkurve as lk
     from astropy.time import Time
