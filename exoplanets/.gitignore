@@ -33,3 +33,12 @@ results/fp_nt_only/grouped/K*/
 results/fp_nt_only/grouped/errors.log
 !results/fp_nt_only/grouped/K06104.01/
 !results/fp_nt_only/K06609.01/
+results/fp_ss_shallow/K*/
+!results/fp_ss_shallow/K00190.01/
+!results/fp_ss_shallow/K06017.01/
+!results/fp_ss_shallow/K00637.01/
+!results/fp_ss_shallow/K06087.01/
+!results/fp_ss_shallow/K01351.01/
+!results/fp_ss_shallow/K07302.01/
+!results/fp_ss_shallow/K06938.01/
+results/fp_ss_shallow/grouped/K*/

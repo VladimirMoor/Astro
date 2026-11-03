@@ -206,22 +206,20 @@ def time_groups(time, flux, template, period, t0, duration, epochs, offsets, has
     return pd.DataFrame(rows)
 
 
-def flag_group_displaced(groups, offsets, duration, n_neighbours=2):
+def flag_group_displaced(groups, offsets, duration, scales=(2, 6)):
     """Group counterpart of measure_oc.flag_displaced, on the offsets from the ephemeris.
 
-    A group far (> 2 durations) from its neighbours, or from the main level, is
-    "gap_alias" when the group has no data at the expected offset, and
-    "second_event" when there is a significant dip there too (two events in the
-    window, e.g. both eclipses of a binary). Otherwise it stays "ok" and is
+    Levels are compared after removing a straight line fitted to the offsets
+    of the "ok" groups (an ephemeris fitted to a mix of two events is tilted,
+    and both levels drift); the line is refitted until no new group is
+    flagged. Groups at the main level (the nearest-to-median residual: the
+    catalogue event) are left alone. A group away from it and far
+    (> 2 durations) from its neighbours (n on each side, for n in `scales`) is
+    "gap_alias" when it has no data at the expected offset, and
+    "second_event" when there is a significant dip there too (two events in
+    the window, e.g. both eclipses of a binary). Otherwise it stays "ok" and is
     marked `displaced`: what the project is looking for.
     """
-    groups["displaced"] = False
-    ok = groups[groups.flag == "ok"]
-    if len(ok) < 2 * n_neighbours:
-        return
-    off = ok.offset.values
-    main_level = np.percentile(off, 50, method="nearest")
-
     def check(i, expected):
         g = int(np.argmin(np.abs(offsets - expected)))
         width = max(1, int(0.25 * duration / (offsets[1] - offsets[0])))
@@ -230,17 +228,31 @@ def flag_group_displaced(groups, offsets, duration, n_neighbours=2):
             return "gap_alias"
         return "second_event" if level.max() >= 25 else None
 
-    for k, i in enumerate(ok.index):
-        neighbours = np.r_[off[max(k - n_neighbours, 0):k], off[k + 1:k + 1 + n_neighbours]]
-        expected = np.percentile(neighbours, 50, method="nearest")    # a level, not the midpoint of two
-        if abs(off[k] - expected) > 2 * duration:
-            verdict = check(i, expected)
-            if verdict:
-                groups.at[i, "flag"] = verdict
-            else:
-                groups.at[i, "displaced"] = True
-        elif abs(off[k] - main_level) > 2 * duration and check(i, main_level) == "second_event":
-            groups.at[i, "flag"] = "second_event"
+    for _ in range(4):
+        groups["displaced"] = False
+        ok = groups[groups.flag == "ok"]
+        if len(ok) < 4:
+            return
+        trend = np.polyval(np.polyfit(ok.epoch.values, ok.offset.values, 1), ok.epoch.values)
+        resid = ok.offset.values - trend
+        main_level = np.percentile(resid, 50, method="nearest")
+        n_ok = len(ok)
+        for k, i in enumerate(ok.index):
+            if abs(resid[k] - main_level) <= 2 * duration:
+                continue
+            for n, scale in enumerate(scales):
+                neighbours = np.r_[resid[max(k - scale, 0):k], resid[k + 1:k + 1 + scale]]
+                expected = np.percentile(neighbours, 50, method="nearest")    # a level, not the midpoint of two
+                if abs(resid[k] - expected) <= 2 * duration:
+                    continue
+                verdict = check(i, expected + trend[k])
+                if verdict == "second_event" or (verdict == "gap_alias" and n == 0):
+                    groups.loc[i, ["flag", "displaced"]] = [verdict, False]
+                    break
+                if n == 0:
+                    groups.loc[i, "displaced"] = True      # a candidate shift, unless the long scale finds a dip
+        if (groups.flag == "ok").sum() == n_ok:
+            return
 
 
 def measure_grouped(time, flux, flux_flat, template, period, t0, duration, sizes=GROUP_SIZES,

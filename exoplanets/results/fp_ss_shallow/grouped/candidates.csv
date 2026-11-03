@@ -1,0 +1,3 @@
+kepoi_name,kepid,group,category,k,n_groups,n_ok,n_single,n_second_event,n_gap_alias,n_displaced,period,duration_h,oc_halfrange_h,oc_halfrange_dur,chi2_robust,median_err_min,depth_median_ppm,koi_model_snr
+K00142.01,5446285,control,large,2,68,41,5,0,0,2,10.95,4.128,13.19,3.195,2.222e+04,4.579,1345,
+K00377.01,3323887,control,large,2,39,25,5,0,0,0,19.25,4.608,11.19,2.428,2.36e+04,2.765,6584,

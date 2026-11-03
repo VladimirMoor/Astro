@@ -1,0 +1,30 @@
+{
+  "name": "K01351.01",
+  "kic": 6964043,
+  "t0_bkjd": 357.1483650338982,
+  "t0_err": 0.00028580868546393607,
+  "period": 10.723865422040417,
+  "period_err": 4.610213265591281e-06,
+  "n_transits_ok": 79,
+  "flags": {
+    "ok": 79,
+    "gap_alias": 15,
+    "second_event": 12,
+    "weak": 4,
+    "edge": 3,
+    "step": 2,
+    "no_data": 1
+  },
+  "oc_amplitude_hours": 64.86180801951468,
+  "oc_rms_hours": 19.30862219917664,
+  "median_tc_err_minutes": 1.6918628432906797,
+  "chi2_linear_per_dof": 152618.4338249689,
+  "search_halfwidth_days": 5.361932711020208,
+  "template": {
+    "rp": 0.4046146693033109,
+    "a": 12.636942046435642,
+    "b": 1.2492267859084922,
+    "duration_hours": 4.655999999999999,
+    "depth_ppm": 13888.837645249063
+  }
+}

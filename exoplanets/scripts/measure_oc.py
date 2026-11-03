@@ -71,8 +71,26 @@ def run_target(name, kic, period, t0, duration, template, out_dir,
             print(f"pass 1: {len(good)} transits; refit template: rp={template.rp:.4f} "
                   f"a={template.a:.2f} b={template.b:.3f}, duration {duration * 24:.2f} h")
 
+    # Flagging second events changes which transits are "ok"; an ephemeris fitted to a mix of
+    # two events is tilted, which makes both levels drift, so refit and flag again until stable.
+    # The refit is kept only if it makes the O-C of the remaining transits tighter: with two
+    # near-equal eclipses it can also lock onto a period between them (a saw-tooth O-C).
+    def spread(t0_, period_, rows):
+        oc_ = o_minus_c(rows.epoch, rows.tc, t0_, period_)
+        return np.median(np.abs(oc_ - np.median(oc_)))
+
+    for _ in range(4):
+        times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
+        n_ok = int((times.flag == "ok").sum())
+        flag_displaced(times, time, flux, template, t0, period, duration)
+        good = times[times.flag == "ok"]
+        if len(good) == n_ok or len(good) < 3:
+            break
+        new = fit_linear_ephemeris(good.epoch.values, good.tc.values, good.tc_err.values)
+        if spread(new[0], new[1], good) >= spread(t0, period, good):
+            break
+        t0, period, t0_err, period_err = new
     times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
-    flag_displaced(times, time, flux, template, t0, period, duration)
     good = times[times.flag == "ok"]
     oc = good.oc.values if len(good) else np.array([np.nan])
     chi2_linear = np.sum((good.oc.values / good.tc_err.values) ** 2)
@@ -110,7 +128,10 @@ def flag_displaced(times, time, flux, template, t0, period, duration, scales=(5,
     midpoint between them. The short scale follows a smooth TTV and catches
     lone transits; the long one catches a block of epochs at another level
     (the deeper of two similar eclipses changing from quarter to quarter).
-    For a transit more than two durations away from it:
+    Transits at the main level of the whole series (the catalogue event) are
+    left alone: next to a run of picks of the other eclipse their neighbours
+    would point to the wrong level. For a transit away from the main level and
+    more than two durations from the expected position:
     - no data at the expected position: the real transit fell in a gap and the
       +-P/2 window returned some other dip -> "gap_alias";
     - a significant dip also at the expected position: the window holds two
@@ -126,6 +147,7 @@ def flag_displaced(times, time, flux, template, t0, period, duration, scales=(5,
     if len(ok) < 6:
         return
     oc = ok.oc.values
+    main_level = np.percentile(oc, 50, method="nearest")
 
     def covered(t):
         return np.sum(np.abs(time - t) <= 0.5 * duration) >= 0.5 * duration / cadence
@@ -136,6 +158,8 @@ def flag_displaced(times, time, flux, template, t0, period, duration, scales=(5,
         return dchi2 >= 25 and depth > 0
 
     for k, (i, row) in enumerate(ok.iterrows()):
+        if abs(row.oc - main_level) <= 2 * duration:
+            continue                        # on the catalogue event: never the "other" one
         for n, scale in enumerate(scales):
             neighbours = np.r_[oc[max(k - scale, 0):k], oc[k + 1:k + 1 + scale]]
             expected_oc = np.percentile(neighbours, 50, method="nearest")

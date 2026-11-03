@@ -76,7 +76,9 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 
 | Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h, which is the known triple of Borkovits et al. 2016, at its outer periastron. [Report](results/fp_nt_only/REPORT.md) |
 
-| Sample 1, group timing of the 134 faint KOIs | 6 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 15/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
+| Sample 1, group timing of the 135 faint KOIs | 6 timed, none with an O-C beyond the transit duration; the rest are below the method's limit (total S/N ~25). Injections into 20 real light curves: 0 false large shifts; a +0.6 d step is found in 15/20 at S/N 40. [Report](results/fp_nt_only/REPORT.md#слабые-объекты-хронометраж-по-группам-транзитов) |
+
+| Sample 2: 205 shallow (<= 3%) KOI false positives "stellar eclipse" | no day-scale anomaly; 25 eclipsing binaries with timing variations: all 11 strong ones are known triples (Borkovits et al. 2016), K00190.01 (269 d, ~4 min) and K06017.01 (parabola, dP/dt ~ -2 s/yr) are in no triple catalogue. [Report](results/fp_ss_shallow/REPORT.md) |
 
 Group timing (`ttv/grouped.py`) for transits too shallow to time one by one: k consecutive transits share
 one offset, searched over +-P/2 with a local quadratic baseline on the raw flux (flattening first would

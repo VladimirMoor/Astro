@@ -201,7 +201,7 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
             continue
 
         near = np.abs(time - tc0) <= (refine_halfwidth or 3.0 * dur)
-        if near.sum() < 2 * dur / cadence:
+        if near.sum() < max(2 * dur / cadence, 10):
             row["flag"] = "low_coverage"
             rows.append(row)
             continue

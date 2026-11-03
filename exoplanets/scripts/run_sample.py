@@ -58,6 +58,8 @@ def eligible(row):
         return "no duration"
     if row.koi_duration > 24 or row.koi_duration / 24 > 0.2 * row.koi_period:
         return "duration too long for a transit"
+    if row.koi_duration < 0.5:
+        return "duration shorter than the 0.5 h cadence"
     return None
 
 

@@ -5,18 +5,18 @@
   "t0_err": 0.0003068043436690331,
   "period": 29.130455823600474,
   "period_err": 2.5151451888579856e-05,
-  "n_transits_ok": 29,
+  "n_transits_ok": 30,
   "flags": {
-    "ok": 29,
+    "ok": 30,
     "no_data": 8,
     "weak": 7,
     "step": 4,
-    "gap_alias": 3
+    "gap_alias": 2
   },
   "oc_amplitude_hours": 172.08082881372502,
-  "oc_rms_hours": 144.93639510810362,
-  "median_tc_err_minutes": 2.086877906732567,
-  "chi2_linear_per_dof": 7601958.709356511,
+  "oc_rms_hours": 143.26361989912473,
+  "median_tc_err_minutes": 2.107904267891053,
+  "chi2_linear_per_dof": 7330468.278702034,
   "search_halfwidth_days": 14.565227911800237,
   "template": {
     "rp": 0.3744962143279463,

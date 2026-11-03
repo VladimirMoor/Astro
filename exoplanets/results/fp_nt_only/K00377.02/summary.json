@@ -1,10 +1,10 @@
 {
   "name": "K00377.02",
   "kic": 3323887,
-  "t0_bkjd": 175.60247220217374,
-  "t0_err": 0.0003442039173269092,
-  "period": 38.856595871828574,
-  "period_err": 3.581861934156423e-05,
+  "t0_bkjd": 175.74003860986141,
+  "t0_err": 0.0003589918768638276,
+  "period": 38.840180514386965,
+  "period_err": 4.0635284538228075e-05,
   "n_transits_ok": 16,
   "flags": {
     "shared": 17,
@@ -13,11 +13,11 @@
     "edge": 1,
     "gap_alias": 1
   },
-  "oc_amplitude_hours": 7.524569230511247,
-  "oc_rms_hours": 4.277883117796044,
+  "oc_amplitude_hours": 8.903459255606663,
+  "oc_rms_hours": 4.84166029448785,
   "median_tc_err_minutes": 1.2380703565788442,
-  "chi2_linear_per_dof": 52256.905114768895,
-  "search_halfwidth_days": 19.428297935914287,
+  "chi2_linear_per_dof": 68656.2228461012,
+  "search_halfwidth_days": 19.420090257193483,
   "template": {
     "rp": 0.06874254608771045,
     "a": 74.02918839081555,
