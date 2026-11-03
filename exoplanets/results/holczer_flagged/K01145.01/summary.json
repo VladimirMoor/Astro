@@ -1,0 +1,28 @@
+{
+  "name": "K01145.01",
+  "kic": 8313667,
+  "t0_bkjd": 162.78070912757505,
+  "t0_err": 0.0025899202442852165,
+  "period": 30.59540181969686,
+  "period_err": 9.820045179108182e-05,
+  "n_transits_ok": 35,
+  "flags": {
+    "ok": 35,
+    "weak": 11,
+    "step": 1,
+    "second_event": 1,
+    "gap_alias": 1
+  },
+  "oc_amplitude_hours": 10.20670855554772,
+  "oc_rms_hours": 4.8693785060859485,
+  "median_tc_err_minutes": 11.3476539496263,
+  "chi2_linear_per_dof": 983.3358266519468,
+  "search_halfwidth_days": 15.29770090984843,
+  "template": {
+    "rp": 0.01844426165792856,
+    "a": 38.622719510653084,
+    "b": 0.5615525406940719,
+    "duration_hours": 5.616,
+    "depth_ppm": 381.0763097279457
+  }
+}

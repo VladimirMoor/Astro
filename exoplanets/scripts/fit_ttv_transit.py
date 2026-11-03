@@ -134,7 +134,7 @@ def main():
         ax.plot((bins[:-1] + 0.25 / 24) * 24, [(np.median(y[idx == k]) - 1) * 1e6 if np.any(idx == k) else np.nan
                                                for k in range(1, len(bins))], "o", ms=4, color="#2a6fdb")
         ax.plot(grid * 24, (tm(grid) - 1) * 1e6, color="#d1495b", label=f"depth {tm.depth*1e6:.0f} ppm, {tm.duration*24:.1f} h")
-        ax.set_ylim(-1500, 800)
+        ax.set_ylim(min(-1500, -1.4e6 * best.depth), 800)
         ax.set_xlabel("Hours from mid-transit")
         ax.set_title(title)
         ax.legend(loc="lower right", fontsize=9)

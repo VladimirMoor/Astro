@@ -51,3 +51,5 @@ results/kepler603/K00142.01/
 results/kepler603/K00377.01/
 results/kepler603/K00377.02/
 results/kepler603/mcmc_chain.npz
+!results/holczer_flagged/K01884.01/
+!results/holczer_flagged/K01145.01/

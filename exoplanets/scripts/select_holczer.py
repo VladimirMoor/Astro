@@ -1,6 +1,6 @@
 """Sample 3: KOIs whose transits Holczer et al. 2016 flagged, lost or timed at the edge of their window.
 
-    .venv/bin/python scripts/select_holczer.py [--cache data/holczer] [--offline]
+    .venv/bin/python scripts/select_holczer.py [--cache data/holczer] [--offline] [--mirror idia]
 
 Holczer timed each transit in a window of about +-0.5 transit durations around a
 linear ephemeris, so a transit shifted further shows up as an O-C stuck near half a
@@ -26,7 +26,9 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-MIRROR = "http://vizier.nao.ac.jp/viz-bin/asu-tsv"
+MIRRORS = {"tokyo": "http://vizier.nao.ac.jp/viz-bin/asu-tsv", "idia": "http://vizier.idia.ac.za/viz-bin/asu-tsv",
+           "cds": "http://vizier.cds.unistra.fr/viz-bin/asu-tsv"}
+MIRROR = MIRRORS["tokyo"]
 EXOARCHIVE = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 KEPLER_SPAN = 1410.0                                   # days, Q1-Q17
 
@@ -76,7 +78,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cache", default=str(ROOT / "data" / "holczer"))
     parser.add_argument("--offline", action="store_true", help="use only the cached per-transit tables")
+    parser.add_argument("--mirror", choices=sorted(MIRRORS), default="tokyo", help="VizieR mirror (some are often down)")
     args = parser.parse_args()
+    global MIRROR
+    MIRROR = MIRRORS[args.mirror]
     cache = Path(args.cache)
     cache.mkdir(parents=True, exist_ok=True)
 
