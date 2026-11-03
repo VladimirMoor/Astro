@@ -64,13 +64,15 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 
 | Control | Result |
 |---|---|
-| Kepler-88 b (hour-scale TTV) | 116 transits, O-C half-amplitude 12.2 h (published ~12 h), median error 2.3 min |
+| Kepler-88 b (hour-scale TTV) | 116 transits, O-C half-amplitude 12.2 h (published ~12 h), median error 2.3 min; per transit against Holczer et al. 2016: all 116 matched, mean offset -0.07 min, scatter 1.4 min |
 | Kepler-413 b (day-scale, circumbinary) | all 8 published transits located, 5 above threshold, 0 false alarms; timing within 0.4-2.6 sigma of Kostov et al. 2014; O-C spans -18...+38 h; 2 sensitivity dropouts rejected as `step` |
 | Synthetic, +-0.5 d shifts | all recovered with a +-P/2 window; a +-2 h window keeps only 12 of 69 |
 
-| Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h. [Report](results/fp_nt_only/REPORT.md) |
+| Sample 1: 202 KOI false positives "not transit-like" | no day-scale anomaly survives the checks; 134 too faint for per-transit timing; one eclipsing binary (K06976.01) with a step-like ETV of ~2.8 h, which is the known triple of Borkovits et al. 2016, at its outer periastron. [Report](results/fp_nt_only/REPORT.md) |
 
-Not done yet: per-transit comparison with the Holczer et al. 2016 catalogue (VizieR was unreachable).
+Catalogues: the main CDS VizieR server may be unreachable; the Tokyo mirror `http://vizier.nao.ac.jp/viz-bin/asu-tsv?-source=<catalogue/table>&<column>=<value>` works
+(in astroquery: `Vizier.VIZIER_SERVER = "vizier.nao.ac.jp"`). Holczer et al. 2016 is `J/ApJS/225/9/table3`,
+the Villanova Kepler EB catalogue is `J/AJ/151/68/catalog`, Kepler triples (Borkovits et al. 2016) are `J/MNRAS/455/4136`.
 
 ### Running a sample
 
