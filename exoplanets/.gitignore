@@ -42,3 +42,4 @@ results/fp_ss_shallow/K*/
 !results/fp_ss_shallow/K07302.01/
 !results/fp_ss_shallow/K06938.01/
 results/fp_ss_shallow/grouped/K*/
+results/*.log
