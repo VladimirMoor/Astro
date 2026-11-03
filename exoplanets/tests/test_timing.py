@@ -74,6 +74,13 @@ def test_sensitivity_dropout_flagged_as_step():
     assert len(row) == 1 and row.flag.iloc[0] == "step", res[["tc", "dchi2", "dchi2_step", "flag"]]
 
 
+def test_low_snr_transits_are_not_steps():
+    """At per-transit S/N ~ 8 a step fits a real transit nearly as well; that alone must not reject it."""
+    time, flux, flux_flat, template, epochs, true_tc = synthetic(lambda n: 0 * n, noise=600e-6)
+    res = measure_transit_times(time, flux, flux_flat, template, 20.0, 5.0, template.duration)
+    assert (res.flag == "step").sum() <= 1, res.flag.value_counts()
+
+
 def _flagged(ttv, extra=None):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
     from measure_oc import flag_displaced

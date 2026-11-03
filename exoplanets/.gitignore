@@ -43,3 +43,7 @@ results/fp_ss_shallow/K*/
 !results/fp_ss_shallow/K06938.01/
 results/fp_ss_shallow/grouped/K*/
 results/*.log
+results/holczer_flagged/K*/
+!results/holczer_flagged/K00564.01/
+!results/holczer_flagged/K00806.03/
+results/*/summary_*.jsonl

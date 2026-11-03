@@ -162,7 +162,7 @@ def _step_test(t, f, tc0, duration, sigma, step, taus=(0.05, 0.2, 1.0)):
 def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
                           search_halfwidth=None, refine_halfwidth=None,
                           coarse_step=None, fine_step=0.25 / 1440, min_dchi2=25.0,
-                          null_ratio=1.5, step_ratio=0.8, stretches=(0.5, 0.7, 1.0, 1.4, 2.0), cadence=None):
+                          null_ratio=1.5, step_ratio=0.8, step_excess=3.0, stretches=(0.5, 0.7, 1.0, 1.4, 2.0), cadence=None):
     """Mid-time of every transit predicted by (t0, period) that has data.
 
     `stretches` are trial durations relative to the template; the best one is
@@ -182,7 +182,7 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
     for n in range(n_first, n_last + 1):
         t_pred = t0 + n * period
         row = {"epoch": n, "t_pred": t_pred, "tc": np.nan, "tc_err": np.nan, "depth": np.nan,
-               "stretch": np.nan, "dchi2": np.nan, "dchi2_step": np.nan, "dchi2_coarse": np.nan, "dchi2_null": np.nan,
+               "stretch": np.nan, "dchi2": np.nan, "dchi2_step": np.nan, "dchi2_step_expected": np.nan, "dchi2_coarse": np.nan, "dchi2_null": np.nan,
                "n_in": 0, "flag": "no_data"}
         sel = np.abs(time - t_pred) <= search_halfwidth + half_window
         if sel.sum() < duration / cadence:
@@ -208,14 +208,23 @@ def measure_transit_times(time, flux, flux_flat, template, period, t0, duration,
         shape = lambda dt: (1.0 - template(dt, s)) / template.depth
         tc, err, dchi2, depth, edge_fine, sigma = _refine(time[near], flux[near], shape, tc0, dur, fine_step)
         dchi2_step = _step_test(time[near], flux[near], tc0, dur, sigma, cadence / 2)
-        row.update(tc=tc, tc_err=err, dchi2=dchi2, dchi2_step=dchi2_step, depth=depth)
+        # a step with fast recovery fits a real transit too (70-90% of its Delta chi^2 at long
+        # cadence), so compare with what the step model gets on the noiseless fitted transit
+        model = 1.0 - depth * shape(time[near] - tc) if np.isfinite(tc) and depth > 0 else flux[near] * 0 + 1
+        step_expected = _step_test(time[near], model, tc0, dur, sigma, cadence / 2)
+        row.update(tc=tc, tc_err=err, dchi2=dchi2, dchi2_step=dchi2_step, dchi2_step_expected=step_expected,
+                   depth=depth)
         if edge or edge_fine:
             row["flag"] = "edge"
         elif not np.isfinite(err) or dchi2 < min_dchi2 or dchi2_coarse < null_ratio * dchi2_null:
             row["flag"] = "weak"
-        elif dchi2_step >= step_ratio * dchi2 and dchi2 - dchi2_step < min_dchi2:
-            # the step model is nearly as good: at high S/N a step with fast recovery also
-            # mimics a transit, so a transit must also win by an absolute margin
+        elif (dchi2_step >= step_ratio * dchi2 and dchi2 - dchi2_step < min_dchi2
+              and dchi2_step - step_expected > step_excess * np.sqrt(4 * step_expected + 8)):
+            # a step: nearly as good as the transit, which does not win by an absolute margin
+            # (at high S/N a fast-recovering step also mimics a transit), and better than the
+            # step gets on a transit by far more than noise (non-central chi^2 with
+            # non-centrality step_expected and a few extra parameters); without the last
+            # condition most transits at S/N ~ 8 are rejected
             row["flag"] = "step"
         else:
             row["flag"] = "ok"

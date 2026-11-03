@@ -80,6 +80,8 @@ Times are BKJD = BJD_TDB - 2454833 throughout.
 
 | Sample 2: 205 shallow (<= 3%) KOI false positives "stellar eclipse" | no day-scale anomaly; 25 eclipsing binaries with timing variations: all 11 strong ones are known triples (Borkovits et al. 2016), K00190.01 (outer orbit ~270 d, ~5 min; third star seen by SOPHIE, orbit unpublished) and K06017.01 (companion with P3 > ~4-6 yr: same curvature in secondary eclipses, turnover confirmed with TESS) are in no triple catalogue. [Report](results/fp_ss_shallow/REPORT.md) |
 
+| Sample 3: 72 KOIs whose transits Holczer et al. 2016 flagged, lost or timed at the window edge (`scripts/select_holczer.py`) | no new day-scale shifts; every `ttv`/`large`/`extreme` object is a known TTV system. Kepler-603 b (K00564.01) drifts 2.5 d off the NASA Exoplanet Archive ephemeris by the end of Kepler (O-C arc ~1.5 d peak-to-peak; archive `ttv_flag = 0`). Fixed the `step` rule, which rejected most transits at S/N ~ 8 (Kepler-30 b was `sporadic`, now `extreme`); samples 1 and 2 rerun, conclusions unchanged. [Report](results/holczer_flagged/REPORT.md) |
+
 Group timing (`ttv/grouped.py`) for transits too shallow to time one by one: k consecutive transits share
 one offset, searched over +-P/2 with a local quadratic baseline on the raw flux (flattening first would
 remove up to half the depth of a shallow transit); the smallest k that works is chosen per target.
