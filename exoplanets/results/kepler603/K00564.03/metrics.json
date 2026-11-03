@@ -1,0 +1,12 @@
+{
+  "n_epochs_data": 228,
+  "n_ok": 11,
+  "n_weak": 213,
+  "n_step": 0,
+  "n_shared": 5,
+  "n_gap_alias": 1,
+  "n_second_event": 0,
+  "n_displaced": 8,
+  "frac_ok": 0.04824561403508772,
+  "category": "sporadic"
+}

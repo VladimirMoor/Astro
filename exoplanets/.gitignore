@@ -47,3 +47,6 @@ results/holczer_flagged/K*/
 !results/holczer_flagged/K00564.01/
 !results/holczer_flagged/K00806.03/
 results/*/summary_*.jsonl
+results/kepler603/K00142.01/
+results/kepler603/K00377.01/
+results/kepler603/K00377.02/
