@@ -31,6 +31,9 @@ def _robust_std(x):
     return 1.4826 * np.median(np.abs(x - np.median(x)))
 
 
+MAX_CELLS = 2_000_000          # trials x window points per chunk in local_terms (~16 MB per work array)
+
+
 def local_terms(t, f, template, grid, stretch, cadence, half_window, use):
     """Free-depth transit fit with a local quadratic baseline, for every trial mid-time in `grid`.
 
@@ -44,8 +47,15 @@ def local_terms(t, f, template, grid, stretch, cadence, half_window, use):
     Trials whose in-transit part, or either side of the baseline, has too few
     points get A = B = 0. use: points that may enter (flares excluded).
     """
-    dur = stretch * template.duration
     width = int(2 * half_window / cadence) + 3
+    # the work arrays are (trials x window points); in chunks so that memory stays bounded
+    # (2-min TESS data over +-P/2 of a long-period planet would otherwise need ~10 GB per call)
+    chunk = max(1, int(MAX_CELLS // width))
+    if len(grid) > chunk:
+        parts = [local_terms(t, f, template, grid[i:i + chunk], stretch, cadence, half_window, use)
+                 for i in range(0, len(grid), chunk)]
+        return np.concatenate([a for a, _ in parts]), np.concatenate([b for _, b in parts])
+    dur = stretch * template.duration
     idx = np.searchsorted(t, grid - half_window)[:, None] + np.arange(width)[None, :]
     valid = idx < len(t)
     idx = np.minimum(idx, len(t) - 1)

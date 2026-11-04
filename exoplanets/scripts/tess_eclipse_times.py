@@ -46,15 +46,32 @@ def search(kic):
     raise RuntimeError("TESS search failed")
 
 
-def main(target_dir):
+PREFERENCE = {"SPOC": 0, "TESS-SPOC": 1, "QLP": 2, "TASOC": 3, "CDIPS": 4, "GSFC-ELEANOR-LITE": 5}
+
+
+def best_per_sector(result):
+    """Indices of one light curve per sector: SPOC 2-min first, then TESS-SPOC FFI, QLP, others."""
+    best = {}
+    for i in range(len(result)):
+        author, exptime, sector = result[i].author[0], float(result[i].exptime[0].value), result[i].mission[0]
+        rank = (PREFERENCE.get(author, 9), exptime)
+        if sector not in best or rank < best[sector][0]:
+            best[sector] = (rank, i)
+    return sorted(i for _, i in best.values())
+
+
+def main(target_dir, best_only=False, singles=True, quiet=False):
+    """Time every TESS light curve of the target (or only the best one per sector).
+    Returns (single-transit table, per-sector groups) and writes them to target_dir."""
     target_dir = Path(target_dir)
     s = json.loads((target_dir / "summary.json").read_text())
     period, t0, tp = s["period"], s["t0_bkjd"], s["template"]
     duration = tp["duration_hours"] / 24
     result = search(s["kic"])
-    print(f"KIC {s['kic']}: {len(result)} TESS light curves")
+    if not quiet:
+        print(f"KIC {s['kic']}: {len(result)} TESS light curves")
     rows, sectors = [], []
-    for i in range(len(result)):
+    for i in (best_per_sector(result) if best_only else range(len(result))):
         item = result[i]
         author, exptime, sector = item.author[0], float(item.exptime[0].value), item.mission[0]
         if author == "TASOC" and exptime > 600:                # same FFIs as QLP, coarser product
@@ -81,15 +98,19 @@ def main(target_dir):
         keep = ~gap_edge_mask(time)
         time, flux, flux_flat = time[keep], flux[keep], flux_flat[keep]
         template = TransitTemplate(period, tp["rp"], tp["a"], tp["b"], exp_time=exptime / 86400)
-        times = measure_transit_times(time, flux, flux_flat, template, period, t0, template.duration,
-                                      cadence=exptime / 86400)
-        times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
-        times["sector"], times["author"], times["exptime"] = sector, author, exptime
-        n_ok = int((times.flag == "ok").sum())
-        print(f"{sector} {author} {exptime:.0f} s: {len(times)} epochs, {n_ok} ok")
-        rows.append(times)
-
-        n_epochs = int((times.flag != "no_data").sum())
+        if singles:
+            times = measure_transit_times(time, flux, flux_flat, template, period, t0, template.duration,
+                                          cadence=exptime / 86400)
+            times["oc"] = o_minus_c(times.epoch, times.tc, t0, period)
+            times["sector"], times["author"], times["exptime"] = sector, author, exptime
+            if not quiet:
+                print(f"{sector} {author} {exptime:.0f} s: {len(times)} epochs, {int((times.flag == 'ok').sum())} ok")
+            rows.append(times)
+            n_epochs = int((times.flag != "no_data").sum())
+        else:
+            n_first = int(np.ceil((time.min() - t0) / period - 0.5))
+            n_last = int(np.floor((time.max() - t0) / period + 0.5))
+            n_epochs = n_last - n_first + 1
         if n_epochs >= 1:
             groups, k, _, _ = measure_grouped(time, flux, flux_flat, template, period, t0, template.duration,
                                               sizes=(n_epochs,), min_groups=1, min_frac_ok=0.0,
@@ -97,12 +118,17 @@ def main(target_dir):
             for g in groups.drop(columns="_curve").to_dict(orient="records"):
                 g.update(sector=sector, author=author, exptime=exptime, tc=t0 + period * g["epoch"] + g["offset"])
                 sectors.append(g)
-                print(f"   whole sector: offset {g['offset'] * 1440:.1f} +- {g['offset_err'] * 1440:.1f} min, "
+                if not quiet:
+                    print(f"   whole sector: offset {g['offset'] * 1440:.1f} +- {g['offset_err'] * 1440:.1f} min, "
                       f"dchi2 {g['dchi2']:.0f}, null {g['dchi2_null']:.0f}, flag {g['flag']}")
     out = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
-    out.to_csv(target_dir / "tess_times.csv", index=False, float_format="%.6f")
-    pd.DataFrame(sectors).to_csv(target_dir / "tess_sectors.csv", index=False, float_format="%.6f")
-    print(f"wrote {target_dir / 'tess_times.csv'} and tess_sectors.csv")
+    if singles:
+        out.to_csv(target_dir / "tess_times.csv", index=False, float_format="%.6f")
+    sec = pd.DataFrame(sectors)
+    sec.to_csv(target_dir / "tess_sectors.csv", index=False, float_format="%.6f")
+    if not quiet:
+        print(f"wrote {target_dir / 'tess_sectors.csv'}" + (" and tess_times.csv" if singles else ""))
+    return out, sec
 
 
 if __name__ == "__main__":

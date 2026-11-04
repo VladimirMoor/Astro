@@ -117,6 +117,24 @@ def test_interleaved_second_eclipse():
     assert m["category"] in ("linear", "half_period_mix"), (m["category"], res.flag.value_counts())
 
 
+def test_local_terms_chunks_match():
+    """Chunking the trial grid (to bound memory) must not change the result."""
+    import ttv.timing as timing
+    time, flux, flux_flat, template, epochs, true_tc = synthetic(lambda n: 0 * n)
+    sel = np.abs(time - true_tc[3]) < 3.0
+    t, f = time[sel], flux[sel]
+    grid = np.arange(true_tc[3] - 1.0, true_tc[3] + 1.0, 0.002)
+    use = np.ones(len(t), dtype=bool)
+    full = timing.local_terms(t, f, template, grid, 1.0, KEPLER_LONG_CADENCE, 0.6, use)
+    saved = timing.MAX_CELLS
+    try:
+        timing.MAX_CELLS = 500
+        parts = timing.local_terms(t, f, template, grid, 1.0, KEPLER_LONG_CADENCE, 0.6, use)
+    finally:
+        timing.MAX_CELLS = saved
+    assert np.allclose(full[0], parts[0]) and np.allclose(full[1], parts[1])
+
+
 def test_linear_ephemeris():
     epoch = np.arange(50)
     tc = 3.0 + 7.5 * epoch
