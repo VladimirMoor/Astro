@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-453",
+ "kic": 9632895,
+ "eb": true,
+ "n_points": 65263,
+ "masked_frac": 0.03614605519206901,
+ "n_events": 10,
+ "n_ok": 4,
+ "n_bumps": 6,
+ "n_step": 0,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "1 2 3",
+  "n_events": 3,
+  "period": 236.45614786475636,
+  "t0": 949.1188274787976,
+  "epochs": "0 1 2",
+  "tc": "948.8173 1186.1780 1421.7296",
+  "oc_rms_d": 0.4264289469863558,
+  "oc_max_d": 0.6030616002165061,
+  "oc_rms_dur": 0.903026005382871,
+  "depth_ppm": 5103.616726386174,
+  "duration_h": 11.333333333333334,
+  "snr_min": 18.226314532699195,
+  "n_missing_covered": 2,
+  "n_missing_gap": 1,
+  "n_absent": 1
+ }
+}

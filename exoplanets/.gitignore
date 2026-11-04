@@ -62,3 +62,5 @@ results/tess_followup/K*/
 !results/tess_followup/K00279.01/
 results/tess_followup/K*/tess_seasons_v1.csv
 results/tess_followup/_round1/
+results/single_events/*/*/
+!results/single_events/cbp/*/

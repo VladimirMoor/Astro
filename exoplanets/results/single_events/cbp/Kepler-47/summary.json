@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-47",
+ "kic": 10020423,
+ "eb": true,
+ "n_points": 64793,
+ "masked_frac": 0.11035142685166607,
+ "n_events": 14,
+ "n_ok": 4,
+ "n_bumps": 1,
+ "n_step": 0,
+ "n_chains": 3,
+ "best_chain": {
+  "members": "0 1 2",
+  "n_events": 3,
+  "period": 306.6846756019485,
+  "t0": 715.4103211458407,
+  "epochs": "0 1 2",
+  "tc": "717.4775 1017.9607 1330.8468",
+  "oc_rms_d": 2.923413245906508,
+  "oc_max_d": 4.134330660782098,
+  "oc_rms_dur": 14.032383580351238,
+  "depth_ppm": 2126.357497726591,
+  "duration_h": 5.0,
+  "snr_min": 7.675732299998453,
+  "n_missing_covered": 0,
+  "n_missing_gap": 1,
+  "n_absent": 0
+ }
+}

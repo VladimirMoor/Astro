@@ -1,0 +1,2 @@
+members,n_events,period,t0,epochs,tc,oc_rms_d,oc_max_d,oc_rms_dur,depth_ppm,duration_h,snr_min,n_missing_covered,n_missing_gap,n_absent
+0 1 2,3,135.463847,374.765798,0 5 8,374.4563 1052.9105 1457.9607,0.589732,0.825453,0.965016,1312.070914,14.666667,7.315827,7,0,5

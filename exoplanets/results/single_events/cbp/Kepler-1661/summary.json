@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-1661",
+ "kic": 6504534,
+ "eb": true,
+ "n_points": 50173,
+ "masked_frac": 0.01917365913937775,
+ "n_events": 7,
+ "n_ok": 5,
+ "n_bumps": 7,
+ "n_step": 1,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "0 2 4",
+  "n_events": 3,
+  "period": 170.3535959047704,
+  "t0": 971.7835920344808,
+  "epochs": "0 1 2",
+  "tc": "971.8036 1142.0971 1312.5108",
+  "oc_rms_d": 0.02836098365770362,
+  "oc_max_d": 0.04010848773077669,
+  "oc_rms_dur": 0.09281776469793913,
+  "depth_ppm": 2218.9852126403457,
+  "duration_h": 7.333333333333332,
+  "snr_min": 15.572729682812827,
+  "n_missing_covered": 2,
+  "n_missing_gap": 3,
+  "n_absent": 1
+ }
+}

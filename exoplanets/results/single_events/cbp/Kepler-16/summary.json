@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-16",
+ "kic": 12644769,
+ "eb": true,
+ "n_points": 65264,
+ "masked_frac": 0.023841627849963225,
+ "n_events": 46,
+ "n_ok": 9,
+ "n_bumps": 34,
+ "n_step": 2,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "0 5 6 7 8",
+  "n_events": 5,
+  "period": 225.7207954266994,
+  "t0": 142.58765087637136,
+  "epochs": "0 1 2 3 6",
+  "tc": "140.4464 370.6920 592.2032 822.4946 1495.7516",
+  "oc_rms_d": 2.1204292542257797,
+  "oc_max_d": 2.744556427150769,
+  "oc_rms_dur": 5.301073135564449,
+  "depth_ppm": 14829.848316536198,
+  "duration_h": 9.6,
+  "snr_min": 84.41678520206275,
+  "n_missing_covered": 2,
+  "n_missing_gap": 0,
+  "n_absent": 1
+ }
+}

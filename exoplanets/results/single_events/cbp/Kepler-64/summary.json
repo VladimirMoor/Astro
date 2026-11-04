@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-64",
+ "kic": 4862625,
+ "eb": true,
+ "n_points": 64797,
+ "masked_frac": 0.04034137382903529,
+ "n_events": 4,
+ "n_ok": 3,
+ "n_bumps": 0,
+ "n_step": 1,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "0 1 2",
+  "n_events": 3,
+  "period": 135.46384748830556,
+  "t0": 374.7657982643843,
+  "epochs": "0 5 8",
+  "tc": "374.4563 1052.9105 1457.9607",
+  "oc_rms_d": 0.5897320383741316,
+  "oc_max_d": 0.8254529022785846,
+  "oc_rms_dur": 0.9650160627940336,
+  "depth_ppm": 1312.070913656206,
+  "duration_h": 14.666666666666664,
+  "snr_min": 7.31582707045219,
+  "n_missing_covered": 7,
+  "n_missing_gap": 0,
+  "n_absent": 5
+ }
+}

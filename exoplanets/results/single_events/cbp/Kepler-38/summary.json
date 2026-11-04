@@ -1,0 +1,29 @@
+{
+ "name": "Kepler-38",
+ "kic": 6762829,
+ "eb": true,
+ "n_points": 64792,
+ "masked_frac": 0.08112112606494629,
+ "n_events": 7,
+ "n_ok": 3,
+ "n_bumps": 3,
+ "n_step": 2,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "0 1 2",
+  "n_events": 3,
+  "period": 103.93582561152591,
+  "t0": 929.8712010180044,
+  "epochs": "0 1 5",
+  "tc": "929.3855 1034.4141 1449.4289",
+  "oc_rms_d": 0.454287338465935,
+  "oc_max_d": 0.6070669913176516,
+  "oc_rms_dur": 0.6814310076989025,
+  "depth_ppm": 489.20173860187964,
+  "duration_h": 16.0,
+  "snr_min": 7.304749574867516,
+  "n_missing_covered": 10,
+  "n_missing_gap": 1,
+  "n_absent": 1
+ }
+}
