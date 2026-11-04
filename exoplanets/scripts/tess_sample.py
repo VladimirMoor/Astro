@@ -8,9 +8,11 @@ at least 8 Kepler transits, the best TESS light curve of each sector (SPOC 2-min
 else TESS-SPOC / QLP FFIs) is taken; sectors less than 60 days apart form a
 season, averaged onto the coarsest cadence among them, and all transits of a
 season are timed together: one common offset from the Kepler linear ephemeris,
-searched over +-P/2 (ttv.grouped). Writes <koi>/tess_seasons.csv. A season is used
-when it is "ok" or "single" and its depth is 0.6-1.7 times the Kepler depth: a weak
-season otherwise returns the deepest noise dip within +-P/2.
+searched over +-P/2 (ttv.grouped), after cutting isolated junk cadences
+(ttv.lightcurve.spike_mask). Writes <koi>/tess_seasons.csv. A season is used when it
+is "ok" and its depth is 0.6-1.7 times the Kepler depth (a weak season otherwise
+returns the deepest noise dip within +-P/2); a "single" season (one transit carries
+the signal) only when it agrees with the prediction.
 
 The offset is compared with what the Kepler ephemeris allows: the formal
 extrapolation error sqrt(t0_err^2 + (n period_err)^2) plus the rms of the Kepler O-C
@@ -81,7 +83,7 @@ def season_timing(target_dir, season_gap=60.0):
     """All sectors of a season together: one common offset of all its transits from the Kepler
     ephemeris (ttv.grouped, +-P/2). Sectors are averaged onto the coarsest cadence among them."""
     from ttv.grouped import measure_grouped
-    from ttv.lightcurve import flatten, gap_edge_mask
+    from ttv.lightcurve import flatten, gap_edge_mask, spike_mask
     from ttv.model import TransitTemplate
     target_dir = Path(target_dir)
     s = json.loads((target_dir / "summary.json").read_text())
@@ -109,7 +111,9 @@ def season_timing(target_dir, season_gap=60.0):
         time, flux = np.concatenate(ts), np.concatenate(fs)
         cad = exptime / 86400
         flux_flat = flatten(time, flux, window_days=max(1.0, 4 * dur), cadence=cad)
-        keep = ~gap_edge_mask(time)
+        # junk cadences: a lone point at -50% would pass as a deep transit or break the baseline of a real one
+        spikes = spike_mask(flux, tp["depth_ppm"] * 1e-6)
+        keep = ~gap_edge_mask(time) & ~spikes
         time, flux, flux_flat = time[keep], flux[keep], flux_flat[keep]
         template = TransitTemplate(P, tp["rp"], tp["a"], tp["b"], exp_time=cad)
         n_first = int(np.ceil((time.min() - t0) / P - 0.5))
@@ -119,7 +123,7 @@ def season_timing(target_dir, season_gap=60.0):
         if groups.empty:                                   # no transit epoch with data in this season
             continue
         for g in groups.drop(columns="_curve").to_dict(orient="records"):
-            g.update(sectors=",".join(x[0] for x in season), authors=",".join(x[1] for x in season),
+            g.update(n_spikes=int(spikes.sum()), sectors=",".join(x[0] for x in season), authors=",".join(x[1] for x in season),
                      exptime=exptime, tc=t0 + P * g["epoch"] + g["offset"])
             rows.append(g)
     out = pd.DataFrame(rows)
@@ -163,13 +167,16 @@ def summarise(out_root, season_gap=60.0):
         kepler_depth = s["template"]["depth_ppm"] * 1e-6
         sec["depth_ratio"] = sec.depth / kepler_depth
         # a weak TESS season picks the deepest noise dip within +-P/2: accept a season only if its
-        # depth matches the Kepler transit; "single" (one transit carries the signal) is unavoidable
-        # with 1-3 transits per season, so it is accepted when the depth matches
+        # depth matches the Kepler transit. "single" (one transit carries the signal) happens with
+        # real transits when the others are half in gaps, but in a review of the first run every
+        # "single" season far from the prediction was a baseline ramp or junk cadence next to a
+        # real transit at the predicted time: such a season may confirm the ephemeris, not a shift
         sec["usable"] = sec.flag.isin(["ok", "single"]) & sec.depth_ratio.between(*DEPTH_RATIO)
         for season, g in sec.groupby("season"):
-            ok = g[g.usable]
             n_mid = float(np.mean(g.epoch))
             pred_err = np.sqrt(s["t0_err"] ** 2 + (n_mid * s["period_err"]) ** 2 + rms_oc**2)
+            near = np.abs(g.offset) <= max(0.5 * dur, 3 * pred_err)
+            ok = g[g.usable & ((g.flag == "ok") | near)]
             row = {"kepoi_name": t.name, "kic": s["kic"], "period": P, "duration_h": dur * 24, "season": season,
                    "flag": g.flag.iloc[0], "depth_ratio": float(g.depth_ratio.iloc[0]),
                    "sectors": g.sectors.iloc[0], "n_sectors": len(str(g.sectors.iloc[0]).split(",")),

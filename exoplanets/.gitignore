@@ -54,4 +54,10 @@ results/kepler603/mcmc_chain.npz
 !results/holczer_flagged/K01884.01/
 !results/holczer_flagged/K01145.01/
 results/tess_followup/K*/
+!results/tess_followup/K00200.01/
+!results/tess_followup/K00080.01/
+!results/tess_followup/K00185.01/
+!results/tess_followup/K00004.01/
+!results/tess_followup/K00129.01/
+results/tess_followup/K*/tess_seasons_v1.csv
 results/tess_followup/_round1/

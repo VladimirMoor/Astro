@@ -65,6 +65,20 @@ def load_kepler(kic, exptime="long"):
     return data
 
 
+def spike_mask(flux, depth, n=5, nsigma=5.0):
+    """True for isolated outlying points, up or down (junk cadences of TESS FFI light curves:
+    single points at -50% passed as deep transits or broke the baseline of a real one).
+
+    A point is cut when it is further than 2 x depth + nsigma x noise from the running
+    median of n points: a real transit (or its ingress) never departs from that
+    median by more than its depth, so `depth` (fractional) keeps it safe.
+    """
+    from scipy.ndimage import median_filter
+    resid = flux - median_filter(flux, size=n, mode="nearest")
+    sigma = 1.4826 * np.median(np.abs(resid - np.median(resid)))
+    return np.abs(resid) > 2.0 * depth + nsigma * sigma
+
+
 def gap_edge_mask(time, min_gap=0.5, before=0.25, after=0.5):
     """True for points close to data gaps longer than min_gap days.
 

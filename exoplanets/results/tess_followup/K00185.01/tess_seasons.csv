@@ -1,0 +1,3 @@
+epoch,epoch_first,epoch_last,n_transits,stretch,offset_coarse,dchi2_coarse,dchi2_null,offset,offset_err,dchi2,depth,max_share,n_used,beta,flag,n_spikes,sectors,authors,exptime,tc
+231.500000,230,233,4,1.000000,-0.035809,257.921886,62.957932,-0.032932,0.002194,259.698266,0.041491,0.619641,2,1.094185,ok,0,"74,75","SPOC,SPOC",600.000000,5507.586046
+240.000000,239,241,3,1.000000,-0.035809,301.982380,43.100107,-0.036639,0.002025,302.152921,0.042751,0.577250,2,1.002868,ok,0,"81,82","SPOC,SPOC",600.000000,5704.871654

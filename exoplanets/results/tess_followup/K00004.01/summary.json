@@ -1,0 +1,29 @@
+{
+  "name": "K00004.01",
+  "kic": 3861595,
+  "t0_bkjd": 157.52677523068166,
+  "t0_err": 0.00018511299646124994,
+  "period": 3.8493712549717243,
+  "period_err": 8.825769674784217e-07,
+  "n_transits_ok": 273,
+  "flags": {
+    "ok": 273,
+    "no_data": 78,
+    "weak": 24,
+    "edge": 3,
+    "gap_alias": 3,
+    "low_coverage": 2
+  },
+  "oc_amplitude_hours": 0.25102540574835075,
+  "oc_rms_hours": 0.05546080265052148,
+  "median_tc_err_minutes": 2.483592740493834,
+  "chi2_linear_per_dof": 1.653728206952954,
+  "search_halfwidth_days": 1.9246856274858621,
+  "template": {
+    "rp": 0.04019036460313386,
+    "a": 5.457135024491402,
+    "b": 0.9186360993872322,
+    "duration_hours": 3.144,
+    "depth_ppm": 1287.1953832513939
+  }
+}

@@ -135,6 +135,19 @@ def test_local_terms_chunks_match():
     assert np.allclose(full[0], parts[0]) and np.allclose(full[1], parts[1])
 
 
+def test_spike_mask_keeps_transits():
+    """Junk cadences at -50% are cut; no point of a deep, short transit is (10-min bins, 1% depth)."""
+    from ttv.lightcurve import spike_mask
+    rng = np.random.default_rng(5)
+    time = np.arange(0.0, 20.0, 600 / 86400)
+    template = TransitTemplate(5.0, rp=0.1, a=12.0, b=0.0, exp_time=600 / 86400)
+    flux = template(time - 2.5) * template(time - 7.5) + rng.normal(0, 1e-3, time.size)
+    flux[[300, 1500, 1501]] -= 0.5
+    cut = spike_mask(flux, template.depth)
+    in_transit = (np.abs(time - 2.5) < 0.1) | (np.abs(time - 7.5) < 0.1)
+    assert cut[[300, 1500, 1501]].all() and not cut[in_transit].any(), np.flatnonzero(cut)
+
+
 def test_linear_ephemeris():
     epoch = np.arange(50)
     tc = 3.0 + 7.5 * epoch
