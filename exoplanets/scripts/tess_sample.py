@@ -18,7 +18,8 @@ The offset is compared with what the Kepler ephemeris allows: the formal
 extrapolation error sqrt(t0_err^2 + (n period_err)^2) plus the rms of the Kepler O-C
 (TTVs continue). A KOI is flagged "shifted" when a season's offset exceeds 3 times
 that and half a transit duration. Writes results/<name>/tess_summary.csv (one row
-per KOI and season) and tess_overview.png. Finished KOIs are skipped on rerun.
+per KOI and season) and tess_overview.png. Seasons listed in results/<name>/tess_vetoes.csv
+(rejected by eye) are not used. Finished KOIs are skipped on rerun.
 """
 
 import argparse
@@ -151,6 +152,11 @@ MIN_CADENCE_S = 600.0
 
 
 def summarise(out_root, season_gap=60.0):
+    # seasons rejected by eye: results/<name>/tess_vetoes.csv with kepoi_name, sectors, reason
+    vetoes = set()
+    if (out_root / "tess_vetoes.csv").exists():
+        v = pd.read_csv(out_root / "tess_vetoes.csv", dtype=str)
+        vetoes = set(zip(v.kepoi_name, v.sectors))
     rows = []
     for t in targets(out_root):
         path = t / "tess_seasons.csv"
@@ -172,6 +178,7 @@ def summarise(out_root, season_gap=60.0):
         # "single" season far from the prediction was a baseline ramp or junk cadence next to a
         # real transit at the predicted time: such a season may confirm the ephemeris, not a shift
         sec["usable"] = sec.flag.isin(["ok", "single"]) & sec.depth_ratio.between(*DEPTH_RATIO)
+        sec.loc[[(t.name, str(x)) in vetoes for x in sec.sectors], "usable"] = False
         for season, g in sec.groupby("season"):
             n_mid = float(np.mean(g.epoch))
             pred_err = np.sqrt(s["t0_err"] ** 2 + (n_mid * s["period_err"]) ** 2 + rms_oc**2)
