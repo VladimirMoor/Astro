@@ -1,18 +1,23 @@
 """Stage 3: single transit-like events and variable-period chains, star by star.
 
     .venv/bin/python scripts/single_events.py cbp              # circumbinary-planet controls
-    .venv/bin/python scripts/single_events.py samples/<list>.csv --name <name> [--workers 2]
+    .venv/bin/python scripts/single_events.py samples/<list>.csv --name <name> [--workers 2] [--veto <csv>]
 
 A target list has columns name, kic and optionally eb (1: mask the eclipses from the
 Villanova catalogue, centred on the data: ttv.eclipses.eclipse_mask_from_data). Per star (ttv.single_events.find_events,
 ttv.chains.link_events) writes results/single_events/<name>/<star>/events.csv,
 chains.csv, summary.json and events.png; a summary line per star goes to
 results/single_events/<name>/summary.jsonl (finished stars are skipped on rerun).
+--veto: intervals (columns start, end; BKJD) of spacecraft systematics found in many stars at once
+(scripts/common_mode.py); events inside them are flagged "common" and kept out of chains, unless
+their S/N is at least VETO_MAX_SNR (a 13 000 ppm transit of Kepler-16 b at S/N 106 falls in one).
 """
 
 import argparse
 import json
+import signal
 import sys
+import time as time_mod
 import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -32,13 +37,20 @@ CBP = [
 ]
 
 
-def run_star(name, kic, eb, out_dir):
+def run_star(name, kic, eb, out_dir, veto=None):
     from ttv.chains import link_events
     from ttv.eclipses import eclipse_mask_from_data, villanova_ephemeris
     from ttv.lightcurve import flatten, load_kepler
     from ttv.single_events import find_events
     out_dir.mkdir(parents=True, exist_ok=True)
-    lc = load_kepler(kic)
+    for attempt in range(4):              # MAST name resolution fails in bursts: wait and retry
+        try:
+            lc = load_kepler(kic)
+            break
+        except OSError:                   # requests.ConnectionError and urllib URLError are OSErrors
+            if attempt == 3:
+                raise
+            time_mod.sleep(60 * (attempt + 1))
     time, flux = lc["time"], lc["flux"]
     flat = flatten(time, flux, window_days=1.0)
     mask = None
@@ -46,6 +58,10 @@ def run_star(name, kic, eb, out_dir):
         eph = villanova_ephemeris(kic)
         mask = eclipse_mask_from_data(time, flux, eph)
     events, n_bumps, series = find_events(time, flux, flat, mask=mask, return_series=True)
+    if veto is not None and len(events):
+        t = np.where(np.isfinite(events.tc), events.tc, events.t0_coarse)
+        common = np.any((t[:, None] >= veto[0]) & (t[:, None] < veto[1]), axis=1) & (events.snr < VETO_MAX_SNR)
+        events.loc[common, "flag"] = "common"
     chains = link_events(events, time=time if mask is None else time[~mask], snr_series=series) if len(events) else pd.DataFrame()
     events.to_csv(out_dir / "events.csv", index=False, float_format="%.6f")
     chains.to_csv(out_dir / "chains.csv", index=False, float_format="%.6f")
@@ -70,7 +86,8 @@ def plot(name, time, flux, mask, events, chains, out_dir):
     m = np.ones(len(time), dtype=bool) if mask is None else ~mask
     ax[0].plot(time[m], flux[m], ",", color="gray")
     if len(events):
-        for flag, color in (("ok", "red"), ("step", "blue"), ("outlier", "purple"), ("weak", "orange"), ("low_coverage", "green")):
+        for flag, color in (("ok", "red"), ("step", "blue"), ("outlier", "purple"), ("weak", "orange"),
+                            ("low_coverage", "green"), ("common", "gray")):
             e = events[events.flag == flag]
             t = np.where(np.isfinite(e.tc), e.tc, e.t0_coarse)
             ax[0].plot(t, np.interp(t, time[m], flux[m]) - 0.002, "^", color=color, ms=5, label=f"{flag} ({len(e)})")
@@ -90,12 +107,24 @@ def plot(name, time, flux, mask, events, chains, out_dir):
     plt.close(fig)
 
 
+VETO_MAX_SNR = 50.0       # common-mode dips this strong are rare: 7 of 338 events in vetoed bins, 434 of 5838 elsewhere
+STAR_TIMEOUT = 1800      # s per star: a MAST download can hang on an open socket for hours (retries included)
+
+
+def _timeout(signum, frame):
+    raise TimeoutError(f"star took longer than {STAR_TIMEOUT} s")
+
+
 def work(args):
-    name, kic, eb, out_dir = args
+    name, kic, eb, out_dir, veto = args
+    signal.signal(signal.SIGALRM, _timeout)
+    signal.alarm(STAR_TIMEOUT)
     try:
-        return run_star(name, kic, eb, out_dir), None
+        return run_star(name, kic, eb, out_dir, veto), None
     except Exception as exc:
         return {"name": name, "kic": int(kic), "status": "error"}, traceback.format_exc()[-600:]
+    finally:
+        signal.alarm(0)
 
 
 def main():
@@ -103,10 +132,11 @@ def main():
     ap.add_argument("targets", help="'cbp' or a CSV with name, kic[, eb]")
     ap.add_argument("--name")
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--veto", help="CSV of common-mode intervals (start, end) to flag events in")
     args = ap.parse_args()
     if args.targets == "cbp":
         targets = pd.DataFrame([{"name": n, "kic": k, "eb": 1, "planet_periods": p} for n, k, p in CBP])
-        name = "cbp"
+        name = args.name or "cbp"
     else:
         targets = pd.read_csv(args.targets)
         name = args.name or Path(args.targets).stem
@@ -118,7 +148,12 @@ def main():
     log = root / "summary.jsonl"
     if log.exists():
         done = {json.loads(line)["name"] for line in log.read_text().splitlines() if '"status": "error"' not in line}
-    todo = [(r["name"], int(r["kic"]), bool(r["eb"]), root / str(r["name"])) for _, r in targets.iterrows() if r["name"] not in done]
+    veto = None
+    if args.veto:
+        v = pd.read_csv(args.veto)
+        veto = (v.start.values, v.end.values)
+    todo = [(r["name"], int(r["kic"]), bool(r["eb"]), root / str(r["name"]), veto)
+            for _, r in targets.iterrows() if r["name"] not in done]
     print(f"{len(todo)} stars to search ({len(done)} done)")
     with ProcessPoolExecutor(max_workers=args.workers) as pool, log.open("a") as fh:
         futures = [pool.submit(work, t) for t in todo]

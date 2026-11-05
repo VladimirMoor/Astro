@@ -22,22 +22,24 @@ import numpy as np
 import pandas as pd
 
 
-def _compatible(a, b, depth_ratio, dur_ratio):
-    r_depth = max(a.depth_ppm, b.depth_ppm) / max(min(a.depth_ppm, b.depth_ppm), 1e-9)
-    r_dur = max(a.duration_h, b.duration_h) / min(a.duration_h, b.duration_h)
-    return r_depth <= depth_ratio and r_dur <= dur_ratio
+def _compatible(depth, dur, i, j, depth_ratio, dur_ratio):
+    """Events i (int or array) and j: depths within depth_ratio, durations within dur_ratio."""
+    r_depth = np.maximum(depth[i], depth[j]) / np.maximum(np.minimum(depth[i], depth[j]), 1e-9)
+    r_dur = np.maximum(dur[i], dur[j]) / np.minimum(dur[i], dur[j])
+    return (r_depth <= depth_ratio) & (r_dur <= dur_ratio)
 
 
-def _extend(ev, members, period, tol, max_skip, direction, depth_ratio, dur_ratio):
+def _extend(tc, depth, dur, members, period, tol, max_skip, direction, depth_ratio, dur_ratio):
+    idx = np.arange(len(tc))
     while True:
-        last = ev.loc[members[-1] if direction > 0 else members[0]]
+        last = members[-1] if direction > 0 else members[0]
         best = None
         for q in range(1, max_skip + 1):
-            target = last.tc + direction * q * period
-            cand = ev[(np.abs(ev.tc - target) <= tol * period) & ~ev.index.isin(members)]
-            cand = cand[[_compatible(c, last, depth_ratio, dur_ratio) for c in cand.itertuples()]]
+            target = tc[last] + direction * q * period
+            cand = idx[(np.abs(tc - target) <= tol * period) & ~np.isin(idx, members)]
+            cand = cand[_compatible(depth, dur, cand, last, depth_ratio, dur_ratio)]
             if len(cand):
-                best = cand.index[np.argmin(np.abs(cand.tc - target))]
+                best = int(cand[np.argmin(np.abs(tc[cand] - target))])
                 break
         if best is None:
             return members
@@ -45,7 +47,7 @@ def _extend(ev, members, period, tol, max_skip, direction, depth_ratio, dur_rati
 
 
 def link_events(events, time=None, snr_series=None, min_period=10.0, tol=0.1, max_skip=8, max_m=8, min_members=3,
-                depth_ratio=2.0, dur_ratio=4.0, max_missing_ratio=2.0, weak_snr=3.5):
+                depth_ratio=2.0, dur_ratio=4.0, max_missing_ratio=2.0, weak_snr=3.5, max_events=60):
     """Chains of >= min_members "ok" events. Returns a DataFrame, one row per chain, with the
     member times, the mean period, the rms of the O-C (days and in units of the mean duration)
     and epochs. The same events at m and k*m periods apart are one chain, kept at the longest
@@ -57,24 +59,26 @@ def link_events(events, time=None, snr_series=None, min_period=10.0, tol=0.1, ma
     below the event threshold, and those are not evidence against it; circumbinary planets also
     skip transits as their orbit precesses, e.g. Kepler-64 b: 5 absent epochs for 3 events).
     Chains with more absent epochs than max_missing_ratio x events are dropped before chains that are subsets of a longer
-    one are (otherwise a short period that picks up one stray event swallows the real chain)."""
-    ev = events[events.flag == "ok"].sort_values("tc").reset_index(drop=True)
+    one are (otherwise a short period that picks up one stray event swallows the real chain).
+    Only the max_events strongest events are linked: the cost grows as the square of their number
+    (an eclipsing triple whose eclipses drift out of the mask gives hundreds, and took hours)."""
+    ev = events[events.flag == "ok"].nlargest(max_events, "snr").sort_values("tc").reset_index(drop=True)
+    tc, depth, dur_h = ev.tc.values, ev.depth_ppm.values, ev.duration_h.values
     chains = {}
     for i in range(len(ev)):
         for j in range(i + 1, len(ev)):
-            a, b = ev.loc[i], ev.loc[j]
-            if not _compatible(a, b, depth_ratio, dur_ratio):
+            if not _compatible(depth, dur_h, i, j, depth_ratio, dur_ratio):
                 continue
-            gap = b.tc - a.tc
+            gap = tc[j] - tc[i]
             for m in range(1, max_m + 1):
                 period = gap / m
                 if period < min_period:
                     break
-                members = _extend(ev, [i, j], period, tol, max_skip, +1, depth_ratio, dur_ratio)
-                members = _extend(ev, members, period, tol, max_skip, -1, depth_ratio, dur_ratio)
+                members = _extend(tc, depth, dur_h, [i, j], period, tol, max_skip, +1, depth_ratio, dur_ratio)
+                members = _extend(tc, depth, dur_h, members, period, tol, max_skip, -1, depth_ratio, dur_ratio)
                 if len(members) < min_members:
                     continue
-                t = ev.loc[members, "tc"].values
+                t = tc[members]
                 n = np.round((t - t[0]) / period).astype(int)
                 if len(np.unique(n)) < len(n):
                     continue
@@ -129,6 +133,7 @@ def missing_epochs(chain, time, tol=0.1, min_frac=0.8, cadence=None):
         if n in chain["epochs"]:
             continue
         t_exp = t0 + n * p
-        covered = np.sum(np.abs(time - t_exp) <= half) >= min_frac * 2 * half / cadence
+        lo, hi = np.searchsorted(time, [t_exp - half, t_exp + half])          # time is sorted
+        covered = hi - lo >= min_frac * 2 * half / cadence
         out.append((n, t_exp, bool(covered)))
     return out

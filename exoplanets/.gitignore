@@ -64,3 +64,6 @@ results/tess_followup/K*/tess_seasons_v1.csv
 results/tess_followup/_round1/
 results/single_events/*/*/
 !results/single_events/cbp/*/
+results/single_events/eb_detached_noveto/
+results/single_events/*/chains_vetted.csv
+!results/single_events/eb_detached/KIC11495766/

@@ -1,0 +1,29 @@
+{
+ "name": "KIC11495766",
+ "kic": 11495766,
+ "eb": true,
+ "n_points": 51972,
+ "masked_frac": 0.05905102747633341,
+ "n_events": 8,
+ "n_ok": 4,
+ "n_bumps": 4,
+ "n_step": 0,
+ "n_chains": 1,
+ "best_chain": {
+  "members": "1 2 3",
+  "n_events": 3,
+  "period": 120.60319353450545,
+  "t0": 1225.5990916910916,
+  "epochs": "0 1 2",
+  "tc": "1225.6929 1346.0147 1466.8993",
+  "oc_rms_d": 0.13264148031734532,
+  "oc_max_d": 0.18758338039788214,
+  "oc_rms_dur": 0.298443330714027,
+  "depth_ppm": 680.1849421500069,
+  "duration_h": 10.666666666666666,
+  "snr_min": 11.548357576449161,
+  "n_missing_covered": 5,
+  "n_missing_gap": 5,
+  "n_absent": 3
+ }
+}

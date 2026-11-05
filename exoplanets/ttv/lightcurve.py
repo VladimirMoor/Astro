@@ -29,24 +29,29 @@ def load_kepler(kic, exptime="long"):
 
     import lightkurve as lk
 
-    for attempt in range(3):                    # MAST queries on a slow link sometimes come back empty
-        search = lk.search_lightcurve(f"KIC {kic}", mission="Kepler", author="Kepler", exptime=exptime)
-        if len(search):
-            break
-        time.sleep(10)
-    if len(search) == 0:
-        raise ValueError(f"No Kepler {exptime}-cadence data for KIC {kic}")
-    for attempt in range(4):
-        try:
-            collection = search.download_all(flux_column="pdcsap_flux", download_dir=str(DATA_DIR / "mast"))
-            break
-        except lk.LightkurveError as exc:
-            # a truncated download, or an error page saved as .fits, stays in the cache and is never
-            # refetched: delete it and try again
-            bad = re.search(r"(/\S+\.fits)", str(exc))
-            if attempt == 3 or not bad or not Path(bad.group(1)).exists():
-                raise
-            Path(bad.group(1)).unlink()
+    try:
+        collection = _download_direct(kic, exptime)
+    except Exception:
+        collection = None
+    if collection is None:
+        for attempt in range(3):                # MAST queries on a slow link sometimes come back empty
+            search = lk.search_lightcurve(f"KIC {kic}", mission="Kepler", author="Kepler", exptime=exptime)
+            if len(search):
+                break
+            time.sleep(10)
+        if len(search) == 0:
+            raise ValueError(f"No Kepler {exptime}-cadence data for KIC {kic}")
+        for attempt in range(4):
+            try:
+                collection = search.download_all(flux_column="pdcsap_flux", download_dir=str(DATA_DIR / "mast"))
+                break
+            except lk.LightkurveError as exc:
+                # a truncated download, or an error page saved as .fits, stays in the cache and is never
+                # refetched: delete it and try again
+                bad = re.search(r"(/\S+\.fits)", str(exc))
+                if attempt == 3 or not bad or not Path(bad.group(1)).exists():
+                    raise
+                Path(bad.group(1)).unlink()
 
     parts = {"time": [], "flux": [], "flux_err": [], "quarter": []}
     for lc in collection:
@@ -63,6 +68,40 @@ def load_kepler(kic, exptime="long"):
     cache.parent.mkdir(parents=True, exist_ok=True)
     np.savez(cache, **data)
     return data
+
+
+ARCHIVE_URL = "https://archive.stsci.edu/missions/kepler/lightcurves/{d4}/{kic9}/"
+
+
+def _download_direct(kic, exptime="long", timeout=60):
+    """All quarters straight from the static archive directory of the star, with a timeout on every
+    request: the MAST API (lightkurve search and download) hung on open sockets for hours and lost
+    name resolution in bursts. None when the star has no directory there."""
+    import lightkurve as lk
+    import requests
+    kic9 = f"{int(kic):09d}"
+    url = ARCHIVE_URL.format(d4=kic9[:4], kic9=kic9)
+    r = requests.get(url, timeout=timeout)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    suffix = "_llc.fits" if exptime == "long" else "_slc.fits"
+    names = sorted(set(re.findall(rf'href="(kplr{kic9}-\d+{suffix})"', r.text)))
+    if not names:
+        return None
+    out_dir = DATA_DIR / "mast" / "direct" / kic9
+    out_dir.mkdir(parents=True, exist_ok=True)
+    lcs = []
+    for name in names:
+        path = out_dir / name
+        if not path.exists():
+            data = requests.get(url + name, timeout=timeout)
+            data.raise_for_status()
+            tmp = path.with_suffix(".part")
+            tmp.write_bytes(data.content)
+            tmp.rename(path)
+        lcs.append(lk.read(str(path), flux_column="pdcsap_flux"))
+    return lk.LightCurveCollection(lcs)
 
 
 def spike_mask(flux, depth, n=5, nsigma=5.0):
