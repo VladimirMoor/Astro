@@ -45,7 +45,7 @@ def run_star(name, kic, eb, out_dir, veto=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     for attempt in range(4):              # MAST name resolution fails in bursts: wait and retry
         try:
-            lc = load_kepler(kic)
+            lc = load_kepler(kic, keep_fits=False)   # the stitched cache is all a rerun needs
             break
         except OSError:                   # requests.ConnectionError and urllib URLError are OSErrors
             if attempt == 3:

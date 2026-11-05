@@ -1,0 +1,4 @@
+KIC9760362: P=280.3 n=3 missing=2 rms=32.04 dur ok=3 FAP=0.050
+KIC10068482: P=198.1 n=3 missing=5 rms=11.73 dur ok=6 FAP=0.760
+KIC10482041: P=161.5 n=3 missing=4 rms=22.46 dur ok=3 FAP=0.113
+KIC11454149: P=132.2 not linked on data coverage alone, FAP undefined

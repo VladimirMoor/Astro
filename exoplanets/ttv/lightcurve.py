@@ -17,11 +17,13 @@ def _plain(x):
     return np.asarray(x, dtype=float)
 
 
-def load_kepler(kic, exptime="long"):
+def load_kepler(kic, exptime="long", keep_fits=True):
     """All Kepler PDCSAP quarters, each normalised to its median and stitched.
 
     Returns a dict of numpy arrays: time [BKJD], flux, flux_err, quarter.
     The stitched arrays are cached in data/ so that reruns do not touch MAST.
+    keep_fits=False deletes the quarter files fetched by _download_direct once the stitched
+    arrays are cached (~6 MB per star; large samples need only the cache).
     """
     cache = DATA_DIR / "lc" / f"kic{kic}_{exptime}.npz"
     if cache.exists():
@@ -67,16 +69,24 @@ def load_kepler(kic, exptime="long"):
 
     cache.parent.mkdir(parents=True, exist_ok=True)
     np.savez(cache, **data)
+    direct = DATA_DIR / "mast" / "direct" / f"{int(kic):09d}"
+    if not keep_fits and direct.exists():
+        for f in direct.glob("*.fits"):
+            f.unlink()
+        direct.rmdir()
     return data
 
 
 ARCHIVE_URL = "https://archive.stsci.edu/missions/kepler/lightcurves/{d4}/{kic9}/"
 
 
-def _download_direct(kic, exptime="long", timeout=60):
+def _download_direct(kic, exptime="long", timeout=60, threads=4):
     """All quarters straight from the static archive directory of the star, with a timeout on every
     request: the MAST API (lightkurve search and download) hung on open sockets for hours and lost
-    name resolution in bursts. None when the star has no directory there."""
+    name resolution in bursts. Quarters are fetched `threads` at a time. None when the star has no
+    directory there."""
+    from concurrent.futures import ThreadPoolExecutor
+
     import lightkurve as lk
     import requests
     kic9 = f"{int(kic):09d}"
@@ -91,8 +101,8 @@ def _download_direct(kic, exptime="long", timeout=60):
         return None
     out_dir = DATA_DIR / "mast" / "direct" / kic9
     out_dir.mkdir(parents=True, exist_ok=True)
-    lcs = []
-    for name in names:
+
+    def fetch(name):
         path = out_dir / name
         if not path.exists():
             data = requests.get(url + name, timeout=timeout)
@@ -100,8 +110,76 @@ def _download_direct(kic, exptime="long", timeout=60):
             tmp = path.with_suffix(".part")
             tmp.write_bytes(data.content)
             tmp.rename(path)
-        lcs.append(lk.read(str(path), flux_column="pdcsap_flux"))
-    return lk.LightCurveCollection(lcs)
+        return path
+
+    with ThreadPoolExecutor(threads) as pool:
+        paths = list(pool.map(fetch, names))
+    return lk.LightCurveCollection([lk.read(str(path), flux_column="pdcsap_flux") for path in paths])
+
+
+ROLLING_BAND_BITS = 131072 | 262144   # SAP_QUALITY bits 18-19: rolling band in the optimal aperture / full mask
+
+
+def load_quality(kic, timeout=60, threads=4):
+    """SAP_QUALITY of every long cadence of the star, read straight from the archive (load_kepler keeps
+    only PDC time and flux). Returns dict(time [BKJD], quality, sap_flux and sap_bkg [e/s, the background
+    summed over the aperture], channel); cached in data/quality/.
+
+    Needed for the rolling-band flags: electronic "rolling bands" crossing some CCD channels make
+    transit-like dips of a few hundred ppm. The star sits on a channel one season (quarter) in four,
+    so the dips come back once per Kepler year (372.5 d) and line up into chains, e.g. KIC 10275409
+    (channel 26 in Q3, Q7, Q11, Q15: 45-60% of cadences flagged against 5% elsewhere)."""
+    import io
+
+    import requests
+    from astropy.io import fits
+    cache = DATA_DIR / "quality" / f"kic{kic}_long.npz"
+    if cache.exists():
+        return dict(np.load(cache))
+    from concurrent.futures import ThreadPoolExecutor
+    kic9 = f"{int(kic):09d}"
+    url = ARCHIVE_URL.format(d4=kic9[:4], kic9=kic9)
+
+    def get(u):
+        for attempt in range(4):
+            try:
+                r = requests.get(u, timeout=timeout)
+                r.raise_for_status()
+                return r
+            except requests.RequestException:
+                if attempt == 3:
+                    raise
+                time.sleep(10 * (attempt + 1))
+
+    names = sorted(set(re.findall(rf'href="(kplr{kic9}-\d+_llc.fits)"', get(url).text)))
+
+    def read(name):
+        with fits.open(io.BytesIO(get(url + name).content)) as h:
+            d = h[1].data
+            return (np.array(d["TIME"], dtype=float), np.array(d["SAP_QUALITY"], dtype=np.int32),
+                    np.array(d["SAP_FLUX"], dtype=np.float32), np.array(d["SAP_BKG"], dtype=np.float32),
+                    np.full(len(d), h[0].header["CHANNEL"], dtype=np.int16))
+
+    with ThreadPoolExecutor(threads) as pool:
+        parts = list(pool.map(read, names))
+    t = np.concatenate([p[0] for p in parts])
+    keep = np.isfinite(t)
+    order = np.argsort(t[keep])
+    data = {k: np.concatenate([p[i] for p in parts])[keep][order]
+            for i, k in enumerate(("time", "quality", "sap_flux", "sap_bkg", "channel"))}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(cache, **data)
+    return data
+
+
+def rolling_band_frac(quality, tc, half_width=1.0):
+    """Share of cadences within +-half_width days of each time in tc flagged as rolling band. The flag
+    marks only the strongest bands, cadence by cadence, so a window of a day around the event measures
+    whether the channel was affected then better than the few in-transit cadences do."""
+    t, rb = quality["time"], (quality["quality"] & ROLLING_BAND_BITS) > 0
+    lo = np.searchsorted(t, np.asarray(tc) - half_width)
+    hi = np.searchsorted(t, np.asarray(tc) + half_width)
+    return np.array([rb[a:b].mean() if b > a else np.nan for a, b in zip(lo, hi)])
 
 
 def spike_mask(flux, depth, n=5, nsigma=5.0):

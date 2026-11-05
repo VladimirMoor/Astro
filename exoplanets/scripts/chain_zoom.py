@@ -26,7 +26,8 @@ def zoom(root, c):
     import matplotlib.pyplot as plt
     lc = load_kepler(int(c.kic))
     t, f = lc["time"], lc["flux"]
-    m = eclipse_mask_from_data(t, f, villanova_ephemeris(int(c.kic)))
+    m = (eclipse_mask_from_data(t, f, villanova_ephemeris(int(c.kic))) if np.isfinite(c.p_eb)
+         else np.zeros(len(t), dtype=bool))
     tc = np.array([float(x) for x in str(c.tc).split()])
     n = np.round((tc - tc[0]) / c.period).astype(int)
     p, t0 = np.polyfit(n, tc, 1) if len(tc) > 1 else (c.period, tc[0])

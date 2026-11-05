@@ -1,0 +1,5 @@
+name,period,n_events,n_ok_star,real_n,real_missing_covered,oc_rms_dur,fap
+KIC9760362,280.3,3,3,3,2,32.04,0.05
+KIC10068482,198.1,3,6,3,5,11.73,0.76
+KIC10482041,161.5,3,3,3,4,22.46,0.1133
+KIC11454149,132.2,3,5,,,,

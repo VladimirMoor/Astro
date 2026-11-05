@@ -1,0 +1,5 @@
+name,kic,p_eb,n_ok_star,n_bumps_star,period,n_events,n_absent,n_missing_gap,depth_ppm,duration_h,snr_min,oc_max_d,oc_rms_dur,tc,ratio,eclipse_frac,phase_r,koi,mask_frac,strict,dirty,n_junk_star,noisy,pass,rb_members,rolling_band,season_p,same_season,channel_bound
+KIC9760362,9760362,,3,2,280.26,3,0,1,196.28,4,7.7905,7.1359,32.04,154.6867 1267.1671 1560.2725,,,,,0,False,False,2,False,True,0,False,0.40942,True,False
+KIC10068482,10068482,,6,8,198.14,3,3,0,261.71,6.3333,7.4047,4.0849,11.728,179.4431 1174.9205 1365.5740,,,,,0,False,False,2,False,True,0,False,0.23298,False,False
+KIC10482041,10482041,,3,3,161.48,3,3,2,252.99,3.3333,7.4498,4.3311,22.455,791.9480 1120.6863 1274.9495,,,,,0,False,False,3,False,True,0,False,0.65284,False,False
+KIC11454149,11454149,,5,3,132.15,3,6,0,304.64,18.667,7.3629,5.3585,5.0705,447.1738 569.9452 973.0894,,,,,0,False,False,3,False,True,0,False,0.13147,False,False

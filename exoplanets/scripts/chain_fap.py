@@ -40,14 +40,17 @@ def beats(chains, ref):
     return any(n >= ref[0] and miss <= ref[1] and rms <= ref[2] * 1.0001 for n, miss, rms in chains)
 
 
-def fap(kic, events, period, n, rng):
-    """FAP of the chain of the given period among the star's "ok" events."""
+def fap(kic, events, period, n, rng, eb=True):
+    """FAP of the chain of the given period among the star's "ok" events (eb: mask the binary's eclipses)."""
     lc = load_kepler(kic)
     time = lc["time"]
-    mask = eclipse_mask_from_data(time, lc["flux"], villanova_ephemeris(kic))
+    mask = (eclipse_mask_from_data(time, lc["flux"], villanova_ephemeris(kic)) if eb
+            else np.zeros(len(time), dtype=bool))
     t_used = time[~mask]
     ok = events[events.flag == "ok"].reset_index(drop=True)
     chains = link_events(ok, time=t_used)
+    if chains.empty:     # the run counted absent epochs from the S/N series; on data coverage alone the
+        return None, np.nan  # chain misses too many covered epochs to be linked at all (e.g. KIC 11454149)
     c = chains.iloc[np.argmin(np.abs(chains.period / period - 1))]
     real = (int(c.n_events), int(c.n_missing_covered), float(c.oc_rms_dur))
     hits = 0
@@ -72,11 +75,15 @@ def main():
     rows = []
     for _, c in cand.iterrows():
         events = pd.read_csv(root / c["name"] / "events.csv")
-        real, p = fap(int(c.kic), events, c.period, args.n, rng)
+        real, p = fap(int(c.kic), events, c.period, args.n, rng, eb=bool(np.isfinite(c.p_eb)))
+        if real is None:
+            print(f"{c['name']}: P={c.period:.1f} not linked on data coverage alone, FAP undefined", flush=True)
+            real = (np.nan, np.nan, np.nan)
+        else:
+            print(f"{c['name']}: P={c.period:.1f} n={real[0]} missing={real[1]} rms={real[2]:.2f} dur ok={c.n_ok_star} "
+                  f"FAP={p:.3f}", flush=True)
         rows.append({"name": c["name"], "period": c.period, "n_events": c.n_events, "n_ok_star": c.n_ok_star,
                      "real_n": real[0], "real_missing_covered": real[1], "oc_rms_dur": real[2], "fap": p})
-        print(f"{c['name']}: P={c.period:.1f} n={real[0]} missing={real[1]} rms={real[2]:.2f} dur ok={c.n_ok_star} "
-              f"FAP={p:.3f}", flush=True)
     pd.DataFrame(rows).to_csv(root / "candidates_fap.csv", index=False, float_format="%.4g")
 
 
