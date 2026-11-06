@@ -16,8 +16,9 @@ Binary checks (ratio, eclipse_frac, mask_frac, phase_r) apply only to stars with
   a residual of some eclipse the catalogue does not list; a circumbinary planet has random phases).
 - koi: a KOI of the same star with a period within 3% of the chain's or of a multiple of it.
 - strict: O-C rms below 0.3 durations (a strictly periodic signal, not the target of the search).
-- dirty: the star has more than 40 "ok" events (an eclipse mask that failed: chains among
-  hundreds of residuals are chance alignments).
+- dirty: the star has more than 40 "ok" events outside the chain (an eclipse mask that failed:
+  chains among hundreds of residuals are chance alignments; the chain's own events are not counted,
+  or a planet with 60 transits would be dirt).
 - rolling_band: at least half of the members have more than 25% of the cadences within +-1 d flagged
   as rolling band (SAP_QUALITY bits 18-19, ttv.lightcurve.load_quality): electronic bands on some CCD
   channels, met once per Kepler year as the star returns to the channel (KIC 10275409: 20 of 22 dips
@@ -101,7 +102,7 @@ def vet(name):
             reach = max(0.5, 1.5 * c.duration_h / 24)
             row["mask_frac"] = (np.mean([np.any(np.abs(masked - x) < reach) for x in tc]) if len(masked) else 0.0)
             row["strict"] = c.oc_rms_dur < 0.3
-            row["dirty"] = s["n_ok"] > 40
+            row["dirty"] = s["n_ok"] - c.n_events > 40      # events outside the chain: a planet with 60 transits is not dirt
             row["n_junk_star"] = n_junk
             row["noisy"] = n_junk > 40
             row["pass"] = ((not eb or row["ratio"] >= 3.5) and not row["eclipse_frac"] >= 0.5 and row["mask_frac"] < 0.5
