@@ -1,6 +1,7 @@
 """Sensitivity map and occurrence upper limit from the injection-recovery trials (scripts/inject_chains.py).
 
     .venv/bin/python scripts/sensitivity_map.py nokoi_quiet
+    .venv/bin/python scripts/sensitivity_map.py --combine nokoi_quiet nokoi_quiet2     # joint limit
 
 Recovery fraction in bins of planet radius and period, and as a function of the TTV amplitude.
 Upper limit: with no planet found among the N stars of the sample, the share of stars hosting a
@@ -114,7 +115,8 @@ def main(name):
             sel = d[d.rp_earth.between(r0, r1) & d.period.between(p0, p1) & (d.ttv_amp_d >= amin)]
             pe = float(np.mean(sel.p_tr * sel.recovered))
             wide.append({"rp": f"{r0}-{r1}", "period": f"{p0}-{p1}", "ttv": label, "n_trials": len(sel),
-                         "eps": sel.recovered.mean(), "p_transit_eps": pe, "eta_90": 2.303 / (len(stars) * pe)})
+                         "eps": sel.recovered.mean(), "p_transit_eps": pe, "n_stars": len(stars),
+                         "eta_90": 2.303 / (len(stars) * pe)})
     wide = pd.DataFrame(wide)
     print("\nWide ranges (log-uniform in P and Rp):")
     print(wide.round(4).to_string(index=False))
@@ -163,6 +165,22 @@ def plot(d, grid, by_a, out):
     fig.savefig(out / "sensitivity.png", dpi=90)
 
 
+def combine(names):
+    """Joint limit of several samples with no detection: 2.30 / sum over samples of N <p_tr eps>."""
+    w = [pd.read_csv(ROOT / "results" / "single_events" / f"injection_{n}" / "upper_limits_wide.csv").assign(sample=n)
+         for n in names]
+    w = pd.concat(w)
+    w["expected"] = w.n_stars * w.p_transit_eps          # planets expected to be found if every star had one
+    j = w.groupby(["rp", "period", "ttv"], sort=False).agg(n_stars=("n_stars", "sum"), expected=("expected", "sum"))
+    j["eta_90"] = 2.303 / j.expected
+    print(j.round(4).to_string())
+    out = ROOT / "results" / "single_events" / ("upper_limits_" + "+".join(names) + ".csv")
+    j.reset_index().to_csv(out, index=False, float_format="%.4g")
+
+
 if __name__ == "__main__":
     pd.set_option("display.width", 200)
-    main(sys.argv[1])
+    if sys.argv[1] == "--combine":
+        combine(sys.argv[2:])
+    else:
+        main(sys.argv[1])

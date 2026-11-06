@@ -1,0 +1,2 @@
+name,kic,p_eb,n_ok_star,n_bumps_star,period,n_events,n_absent,n_missing_gap,depth_ppm,duration_h,snr_min,oc_max_d,oc_rms_dur,tc,ratio,eclipse_frac,phase_r,koi,mask_frac,strict,dirty,n_junk_star,noisy,pass,rb_members,rolling_band,season_p,same_season,channel_bound
+KIC5623915,5623915,,14,29,148.02,4,3,2,850.56,10.5,7.6689,6.5681,10.479,245.4801 990.5768 1288.7161 1424.9154,,,,,0,False,False,0,False,True,0,False,8.3061e-05,False,False
