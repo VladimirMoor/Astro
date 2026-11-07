@@ -51,7 +51,7 @@ def gaia(ra, dec, r_arcsec=20, tries=4):
     raise RuntimeError("Gaia archive did not answer")
 
 
-def lost_image(kic, tc, dur_h, window, inject=0.0):
+def lost_image(kic, tc, dur_h, window, inject=0.0, inject_shift=None):
     p = tpf_for(kic, tc)
     with fits.open(p) as h:
         d = h[1].data
@@ -59,9 +59,17 @@ def lost_image(kic, tc, dur_h, window, inject=0.0):
         wcs = WCS(h[2].header)
         ra, dec = h[0].header["RA_OBJ"], h[0].header["DEC_OBJ"]
         t, f = d["TIME"], d["FLUX"].astype(float)
-    if inject:                                                   # an on-target box dip: every pixel dims alike
+    if inject and inject_shift is None:                          # an on-target box dip: every pixel dims alike
         f = f.copy()
         f[np.abs(t - tc) < dur_h / 48] *= 1 - inject
+    elif inject:                                                 # a dip of a source at (dx, dy) pix from the target:
+        f = f.copy()                                             # the star image shifted there loses the same flux
+        quiet = np.isfinite(t) & (np.abs(t - tc) > 2)
+        with np.errstate(all="ignore"):
+            star = np.nanmedian(f[quiet], axis=0)
+        moved = ndimage.shift(np.nan_to_num(star), (inject_shift[1], inject_shift[0]), order=3, mode="constant")
+        moved *= np.nansum(star) / np.sum(moved)
+        f[np.abs(t - tc) < dur_h / 48] -= inject * moved
     dur = dur_h / 24
     good = np.isfinite(t) & np.all(np.isfinite(f[:, ap]), axis=1)
     near = good & (np.abs(t - tc) < dur / 2 + window)

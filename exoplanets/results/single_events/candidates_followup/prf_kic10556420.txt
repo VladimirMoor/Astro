@@ -1,0 +1,8 @@
+KIC 10556420 at 756.2437: star at (3.46, 3.78) pix; free source position (-0.34, +0.10) pix from the star; chi2 min 69.6 / 24 (errors x1.7); depth on the target 336 ppm
+  source G 11.35 at  0.0" (+0.00, +0.00) pix: dchi2 vs target    +0.0; needed eclipse depth of this star 0.0%
+  source G 17.40 at  9.0" (-1.45, -1.71) pix: dchi2 vs target   +61.5; needed eclipse depth of this star 8.9%
+  source G 20.57 at  8.6" (+1.50, -1.55) pix: dchi2 vs target   +62.4; needed eclipse depth of this star 164.6%
+40 dips injected on the target: free offset median 0.18 pix, share <= the real 0.35: 78%; dchi2(G 17.4 - target) median 58.9, 16-84% 24.8..109.1, share below the real 61.5: 52%; dchi2(G 20.6 - target) median 56.4, 16-84% 27.1..111.7, share below the real 62.4: 55%
+  return fnb._ureduce(a, func=_nanmedian, keepdims=keepdims,
+40 dips injected on G 17.40 at 9.0: free offset median 2.00 pix, share <= the real 0.35: 0%; dchi2(G 17.4 - target) median -156.1, 16-84% -243.0..-81.0, share below the real 61.5: 100%; dchi2(G 20.6 - target) median 5.0, 16-84% 2.1..8.9, share below the real 62.4: 100%
+40 dips injected on G 20.57 at 8.6: free offset median 2.11 pix, share <= the real 0.35: 0%; dchi2(G 17.4 - target) median 6.4, 16-84% 2.2..10.1, share below the real 61.5: 100%; dchi2(G 20.6 - target) median -253.1, 16-84% -678.6..-200.8, share below the real 62.4: 100%
