@@ -1,0 +1,10 @@
+<VOTABLE version="1.2" xmlns="http://www.ivoa.net/xml/VOTable/v1.2">
+<RESOURCE type="results">
+<INFO name="QUERY_STATUS" value="ERROR">
+Cannot parse query 'SELECT source_id, DISTANCE(POINT(299.05385895 47.74304368 10556420,), POINT(ra,dec))*3600 AS sep, phot_g_mean_mag AS g, bp_rp, parallax, parallax_error, pmra, pmdec, ruwe, astrometric_params_solved AS npar, ipd_frac_multi_peak AS multipeak, ipd_gof_harmonic_amplitude AS ipd_amp, phot_bp_rp_excess_factor AS excess, non_single_star, radial_velocity, rv_chisq_pvalue, phot_variable_flag FROM gaiadr3.gaia_source WHERE 1=CONTAINS(POINT(ra,dec), CIRCLE(299.05385895 47.74304368 10556420,, 0.00278)) ORDER BY sep' for job '61504409-da82-11f1-b71e-bc97e148b76b-O': Encountered "" at line 1, column 28.
+
+</INFO>
+<INFO name="HttpErrorCode" value="400"/>
+<INFO name="Action" value="Handling request"/>
+</RESOURCE>
+</VOTABLE>
