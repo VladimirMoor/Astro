@@ -5,7 +5,7 @@
 
 Per star: the Kepler PDC light curve (cache), flattened for the noise level; the matched filter
 of ttv.single_events.find_events gives the signed S/N series for 1.5-24 h; the common-mode
-intervals (results/single_events/kepler_common_mode.csv) and the surroundings of events flagged
+intervals (results/single_events/nokoi_quiet2/veto_combined.csv, 216) and the surroundings of events flagged
 step / outlier are blanked; ttv.qats.search on dips and on bumps for P = 10-300 d (spacing window
 +-5%), durations 0.25-1.5 x the circular central duration (DR25 density). The best dip sequence
 is traced back (transit times, per-transit S/N).
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 FRAC = 0.05
-VETO = ROOT / "results" / "single_events" / "kepler_common_mode.csv"
+VETO = ROOT / "results" / "single_events" / "nokoi_quiet2" / "veto_combined.csv"     # all 216 common-mode intervals
 
 
 def inject(time, flux, P, depth_ppm, b, amp, pttv, t0, rho=1.0):
@@ -58,7 +58,16 @@ def run_star(kic, rho=1.0, eb=False, injection=None, periods=None, frac=FRAC, de
     lc = load_kepler(kic, keep_fits=False)
     time, flux = lc["time"], lc["flux"]
     truth = None
-    if injection is not None:
+    if isinstance(injection, dict):              # explicit transit times (scripts/inject_qats.py)
+        from ttv.model import template_from_duration
+        dur = injection["duration_h"] / 24
+        tm = template_from_duration(200.0, dur, injection["depth_ppm"] * 1e-6, injection["b"])
+        flux = flux.copy()
+        for t in injection["times"]:
+            near = np.abs(time - t) < dur
+            flux[near] *= 1.0 - (1.0 - tm(time[near] - t)) * (injection["depth_ppm"] * 1e-6) / tm.depth
+        truth = dict(times=np.asarray(injection["times"]), duration_h=injection["duration_h"])
+    elif injection is not None:
         flux, tn, dh = inject(time, flux, *injection, rho=rho)
         truth = dict(times=tn, duration_h=dh)
     flat = flatten(time, flux, window_days=1.0)
