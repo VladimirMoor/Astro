@@ -1,0 +1,2 @@
+grvs_mag,rv_chisq_pvalue,rv_renormalised_gof,rv_method_used,phot_g_mean_flux_over_error,radius_flame,radius_flame_lower,radius_flame_upper,mass_flame,mass_flame_lower,mass_flame_upper,age_flame,radius_gspphot,lum_flame,teff_gspspec,evolstage_flame
+11.639756,0.8291218,-0.4150094,1,6316.884,1.5788785,1.5463383,1.6115005,1.1129502,1.0728829,1.1530342,6.6980276,1.5544,2.811547,6161.0,400
