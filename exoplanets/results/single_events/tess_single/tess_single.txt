@@ -1,0 +1,37 @@
+KIC 9775416: 9 TESS sectors (14 QLP, 15 QLP, 40 QLP, 54 QLP, 55 QLP, 74 QLP, 75 QLP, 81 QLP, 82 QLP); expected box depth 623 ppm
+  sector  14 QLP      : box error (red)   528 ppm, white   682 ppm, S/N of one transit 1.2
+  sector  15 QLP      : box error (red)   383 ppm, white   378 ppm, S/N of one transit 1.6
+  sector  40 QLP      : box error (red)   440 ppm, white   387 ppm, S/N of one transit 1.4
+  sector  54 QLP      : box error (red)   435 ppm, white   435 ppm, S/N of one transit 1.4
+  sector  55 QLP      : box error (red)   244 ppm, white   354 ppm, S/N of one transit 2.6
+  sector  74 QLP      : box error (red)   561 ppm, white   407 ppm, S/N of one transit 1.1
+  sector  75 QLP      : box error (red)   385 ppm, white   387 ppm, S/N of one transit 1.6
+  sector  81 QLP      : box error (red)   417 ppm, white   346 ppm, S/N of one transit 1.5
+  sector  82 QLP      : box error (red)   343 ppm, white   532 ppm, S/N of one transit 1.8
+  injected 272: recovered depth 0.98 x expected (16-84% 0.28-1.72); pull (D - E0)/s: median -0.03, robust sd 1.01
+  deepest TESS boxes: BKJD 5723.25 (BTJD 3556.25): 2466 ppm, S/N 7.2; BKJD 5509.45 (BTJD 3342.45): 1914 ppm, S/N 5.0; BKJD 5508.11 (BTJD 3341.11): 1850 ppm, S/N 4.8; BKJD 5724.99 (BTJD 3557.99): 1612 ppm, S/N 4.7; BKJD 5522.26 (BTJD 3355.26): 1714 ppm, S/N 4.5
+  20941 box centres (~325 independent): Gaussian expectation of the best S/N ~3.4
+  P 300-1000 d: allowed by Kepler 9%; of those TESS covers 38%, excludes 5%, possible detections 0.2%
+  P 1000-3000 d: allowed by Kepler 100%; of those TESS covers 12%, excludes 1%, possible detections 0.1%
+  P 3000-6000 d: allowed by Kepler 100%; of those TESS covers 6%, excludes 1%, possible detections 0.1%
+  all allowed periods 20-6000 d (uniform in log P): TESS excludes 1%
+  best 'detection' period 2227.281 d: 1759 +- 385 ppm over 1 epochs
+KIC 10556420: 10 TESS sectors (14 TESS-SPOC, 15 TESS-SPOC, 41 TESS-SPOC, 54 TESS-SPOC, 56 QLP, 74 QLP, 76 QLP, 81 QLP, 82 QLP, 83 QLP); expected box depth 343 ppm
+  sector  14 TESS-SPOC: box error (red)   184 ppm, white   154 ppm, S/N of one transit 1.9
+  sector  15 TESS-SPOC: box error (red)   171 ppm, white   162 ppm, S/N of one transit 2.0
+  sector  41 TESS-SPOC: box error (red)   175 ppm, white   155 ppm, S/N of one transit 2.0
+  sector  54 TESS-SPOC: box error (red)   200 ppm, white   178 ppm, S/N of one transit 1.7
+  sector  56 QLP      : box error (red)   195 ppm, white   177 ppm, S/N of one transit 1.8
+  sector  74 QLP      : box error (red)   193 ppm, white   201 ppm, S/N of one transit 1.8
+  sector  76 QLP      : box error (red)   238 ppm, white   192 ppm, S/N of one transit 1.4
+  sector  81 QLP      : box error (red)   229 ppm, white   225 ppm, S/N of one transit 1.5
+  sector  82 QLP      : box error (red)   180 ppm, white   182 ppm, S/N of one transit 1.9
+  sector  83 QLP      : box error (red)   195 ppm, white   175 ppm, S/N of one transit 1.8
+  injected 290: recovered depth 0.98 x expected (16-84% 0.44-1.53); pull (D - E0)/s: median -0.03, robust sd 0.94
+  deepest TESS boxes: BKJD 5494.31 (BTJD 3327.31): 1291 ppm, S/N 6.7; BKJD 5696.87 (BTJD 3529.87): 1333 ppm, S/N 5.8; BKJD 5682.26 (BTJD 3515.26): 1302 ppm, S/N 5.7; BKJD 5684.38 (BTJD 3517.38): 1086 ppm, S/N 4.7; BKJD 5682.86 (BTJD 3515.86): 1049 ppm, S/N 4.6
+  23305 box centres (~809 independent): Gaussian expectation of the best S/N ~3.7
+  P 300-1000 d: allowed by Kepler 27%; of those TESS covers 26%, excludes 3%, possible detections 0.2%
+  P 1000-3000 d: allowed by Kepler 100%; of those TESS covers 13%, excludes 2%, possible detections 0.1%
+  P 3000-6000 d: allowed by Kepler 100%; of those TESS covers 8%, excludes 1%, possible detections 0.1%
+  all allowed periods 20-6000 d (uniform in log P): TESS excludes 2%
+  best 'detection' period 676.856 d: 876 +- 193 ppm over 1 epochs
