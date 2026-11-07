@@ -135,13 +135,14 @@ def _symmetric_vs_step(t, f, tc, duration, sigma, step):
 
 
 def find_events(time, flux, flux_flat, mask=None, durations_h=DURATIONS_H, snr_min=7.0, cadence=None,
-                min_dchi2=25.0, step_margin=9.0, max_share=0.5, return_series=False):
+                min_dchi2=25.0, step_margin=9.0, max_share=0.5, return_series=False, signed=False):
     """Single transit-like events in one light curve.
 
     time, flux: raw normalised flux (BKJD); flux_flat: flattened flux, used only for the noise
     level, flares and junk cadences; mask: True for points to leave out (eclipses, known transits).
     Returns (events DataFrame, number of bumps above snr_min), and with return_series also
-    {duration [h]: (trial times, snr of a dip)} for chain linking (ttv.chains.link_events).
+    {duration [h]: (trial times, snr of a dip)} for chain linking (ttv.chains.link_events);
+    signed=True: the series is snr of a dip minus snr of a bump (for ttv.qats).
     """
     cadence = cadence or np.median(np.diff(time))
     mask = np.zeros(len(time), dtype=bool) if mask is None else mask
@@ -203,5 +204,6 @@ def find_events(time, flux, flux_flat, mask=None, durations_h=DURATIONS_H, snr_m
     if not events.empty:
         events = events.sort_values("t0_coarse").reset_index(drop=True)
     if return_series:
-        return events, n_bumps, {d * 24: (grid, snr) for d, grid, snr, _ in per_duration}
+        return events, n_bumps, {d * 24: (grid, snr - (bump if signed else 0.0))
+                                 for d, grid, snr, bump in per_duration}
     return events, n_bumps
