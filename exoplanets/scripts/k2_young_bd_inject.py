@@ -166,32 +166,42 @@ def main():
     limits(u, cal, out)
 
 
-def limits(u, cal, out):
-    """N_eff with the calibrated recovery C(predicted S/N) instead of a step at a threshold:
-    N_eff(R, P) = sum over objects (best campaign) of P_transit(P) * C(S/N(R, P, b = 0.5)).
-    90 % upper limit on the fraction with such a planet for no detection: 2.3 / N_eff; expected
-    yield for eta = 0.20 (2-4 R_E, Sestovic & Demory 2020)."""
+def calibrated_recovery(cal):
+    """Recovery fraction as a function of analytic S/N, from injection_calibration.csv
+    (made non-decreasing, interpolated in log S/N)."""
     xs = np.array([np.sqrt(max(a, 1) * min(b, 200)) for a, b in zip(cal.snr_lo, cal.snr_hi)])
     ys = np.maximum.accumulate(cal.recovered.to_numpy())  # recovery cannot fall with S/N
 
     def C(snr):
         return np.interp(np.log(np.maximum(snr, 1e-3)), np.log(xs), ys, left=0, right=ys[-1])
-    periods = np.geomspace(1, 20, 15)
+    return C
+
+
+def neff(u, C, radii, periods=np.geomspace(1, 20, 15), b=0.5):
+    """N_eff(P, R) = sum over objects (best campaign) of P_transit * C(S/N); columns P, R, w."""
+    rec = []
+    for row in u.to_dict("records"):
+        for P in periods:
+            ptr = min(1.0, row["r_sun"] / k.a_rsun(row["m_sun"], P))
+            for R in radii:
+                snr, N, _ = predicted_snr(row, P, R, b)
+                rec.append((row["twomass"], P, R, ptr * (C(snr) if N >= 2 else 0.0)))
+    r = pd.DataFrame(rec, columns=["obj", "P", "R", "w"])
+    best = r.groupby(["obj", "P", "R"]).w.max().reset_index()  # best campaign per object
+    return best.groupby(["P", "R"]).w.sum().reset_index()
+
+
+def limits(u, cal, out):
+    """N_eff with the calibrated recovery C(predicted S/N) instead of a step at a threshold:
+    N_eff(R, P) = sum over objects (best campaign) of P_transit(P) * C(S/N(R, P, b = 0.5)).
+    90 % upper limit on the fraction with such a planet for no detection: 2.3 / N_eff; expected
+    yield for eta = 0.20 (2-4 R_E, Sestovic & Demory 2020)."""
+    C = calibrated_recovery(cal)
     radii = [2.0, 3.0, 4.0, 6.0, 11.2]
     rows = []
     for region, g in [("all", u), ("USco", u[u.region == "USco"]),
                       ("Tau", u[u.region == "Tau"]), ("Oph", u[u.region == "Oph"])]:
-        rec = []
-        for row in g.to_dict("records"):
-            for P in periods:
-                ptr = min(1.0, row["r_sun"] / k.a_rsun(row["m_sun"], P))
-                for R in radii:
-                    snr, N, _ = predicted_snr(row, P, R, 0.5)
-                    c = C(snr) if N >= 2 else 0.0
-                    rec.append((row["twomass"], P, R, ptr * c))
-        r = pd.DataFrame(rec, columns=["obj", "P", "R", "w"])
-        best = r.groupby(["obj", "P", "R"]).w.max().reset_index()  # best campaign per object
-        ne = best.groupby(["P", "R"]).w.sum().reset_index()
+        ne = neff(g, C, radii)
         for R in radii:
             n = ne[ne.R == R].w.mean()  # log-uniform in P, 1-20 d
             rows.append(dict(region=region, n_obj=g.twomass.nunique(), R=R, neff=n,

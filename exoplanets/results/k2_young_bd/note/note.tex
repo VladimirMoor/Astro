@@ -1,0 +1,61 @@
+% Research Note draft: K2 transit search of young brown dwarfs.
+% Build: tectonic note.tex   (figure: scripts/k2_young_bd_note_fig.py)
+\documentclass[RNAAS]{aastex631}
+
+\begin{document}
+
+\title{No Transiting Planets around 150 Young Brown Dwarfs in K2: Upper Limits for Upper Scorpius, Taurus and $\rho$~Ophiuchi}
+
+\author{Vladimir Moor}
+\affiliation{Independent researcher} % TODO: affiliation
+
+\keywords{Brown dwarfs (185) --- Exoplanet detection methods (489) --- Transit photometry (1709) --- Young star clusters (1833)}
+
+\begin{abstract}
+We searched the K2 light curves of 150 brown dwarfs and very low-mass members (M6--L1, 1--10\,Myr) of Upper Scorpius, Taurus and $\rho$~Ophiuchi for transiting planets. EVEREST light curves are half as noisy as PDCSAP for these faint targets, but EVEREST's own outlier flag removes the in-transit points of deep dips and must be ignored. No planet candidate survives vetting. With an injection-calibrated sensitivity we find that at $P = 1$--20\,d fewer than 16\% of young brown dwarfs host a planet larger than Jupiter and fewer than 25\% one larger than 6\,$R_\oplus$ (90\% confidence).
+\end{abstract}
+
+\section{Sample and light curves}
+
+Members with spectral types M6 or later were taken from the census of Upper Sco \citep{LE20}, $\rho$~Oph \citep{EL20} and Taurus \citep{L18} and matched to targets of K2 \citep{Howell14} Campaigns 2, 4, 13 and 15 within $4''$: 183 objects were observed. After rejecting light curves without flux of their own, with scatter above 10\% per cadence, or with the target more than $1''$ from the brown dwarf, 163 light curves of 150 objects remain (Upper Sco 107, Taurus 29, Oph 14). Kepler-band magnitudes measured in the aperture span 15.3--21.6 (5--95\%); where a brighter neighbour dominates the aperture (17 cases) the noise is rescaled to the brown dwarf's own flux. Host masses and radii follow BHAC15 isochrones \citep{BHAC15} at the age of each region: median 65\,$M_{\rm J}$ and 0.35\,$R_\odot$, so an Earth-sized planet would give a 0.07\% transit.
+
+We compared PDCSAP and EVEREST~2.0 \citep{Luger16,Luger18}. The noise in a 2-h box is a factor 0.53 (median) lower with EVEREST, better in 145 of 155 light curves. However, EVEREST flags as outliers (QUALITY bit $2^{24}$) the in-dip cadences of any dip deeper than a few per cent: in the known eclipsing binaries EPIC~203710387 and 203868608 of Upper Sco \citep{Lodieu15,David16}, the default mask keeps 1 of 70 in-eclipse cadences of the latter and leaves 0.7\% of the 4.9\% eclipse of the former. Ignoring that bit, both binaries are recovered at full depth (S/N 128 and 278). We therefore use EVEREST with this bit ignored and keep the other flags, which carry most of the residual systematics.
+
+\section{Search}
+
+Flares are masked, spot modulation (found in half of the objects; amplitude $\sim$7\%) is removed with a three-harmonic Fourier series in $\sim$10-d segments, a 0.5-d running median follows, and isolated low points are removed. A box least squares search (0.2--20\,d) is run on each light curve and on its inverted copy; the 99th percentile of the inverted S/N, 16.1, is the detection threshold (the noise of these young objects has heavy tails, so the usual S/N$\approx$9 would give many false alarms).
+
+Thirteen signals pass the threshold; one coincides with a spacecraft event seen in many targets. The other twelve are one- or two-cadence events (too short for a single transit across a brown dwarf except in grazing geometry), EVEREST-only artefacts absent from PDCSAP in the same cadences, irregular disk variability, a residual 0.153-d sinusoid, and two known dippers \citep{Hedges18,Roggero21}. The PDCSAP search finds nothing else.
+
+\section{Sensitivity and limits}
+
+We injected 3260 limb-darkened transits \citep{batman} into the raw flux (log-uniform $P$ in 0.3--20\,d and $R_p$ in 1.5--15\,$R_\oplus$, $b$ uniform in 0--0.9) and ran the full pipeline. The recovery fraction reaches 50\% at an analytic S/N of 15.8, at the threshold, and saturates at 0.96--0.99, so the analytic S/N (box noise measured on the data, including red noise) is a faithful predictor. The median smallest detectable radius is 3.7\,$R_\oplus$ at 1\,d and 4.7\,$R_\oplus$ at 3\,d (Upper Sco: 3.3 and 4.2), against 6.2 and 8.1\,$R_\oplus$ with PDCSAP (Figure~\ref{fig}a).
+
+The effective number of brown dwarfs searched is $N_{\rm eff} = \sum P_{\rm tr}\,C({\rm S/N})$, with the transit probability $R_\star/a$, the calibrated recovery $C$, $b = 0.5$, the best campaign per object, and $P$ log-uniform in 1--20\,d. For no detection, the 90\% upper limit on the fraction with such a planet is $2.3/N_{\rm eff}$ (Figure~\ref{fig}b): $<$0.16 for 11.2\,$R_\oplus$ ($N_{\rm eff} = 14.2$), $<$0.25 for 6\,$R_\oplus$, $<$0.44 for 4\,$R_\oplus$, and $<$0.77 for 3\,$R_\oplus$; Upper Sco alone gives $<$0.25 for Jupiters. If young brown dwarfs had the occurrence of 2--4\,$R_\oplus$ planets measured for field ultracool dwarfs \citep[$\eta = 0.20$;][]{SD20}, we would expect 0.2--1.1 detections, so the non-detection does not constrain small planets.
+
+These are, to our knowledge, the first limits specific to brown dwarfs at 1--10\,Myr; earlier K2 searches either targeted field ultracool dwarfs \citep{Sagear20,SD20} or young stars without brown-dwarf-specific limits \citep{Rizzuto17}. Code and tables are available in the repository of this work.
+
+\begin{figure}[ht!]
+\plotone{fig_limits.pdf}
+\caption{(a) Median smallest detectable planet radius against period (best campaign per object, S/N above the empirical threshold). (b) 90\% upper limit on the fraction of young brown dwarfs with a planet of radius $R_p$ at $P = 1$--20\,d, from the injection-calibrated $N_{\rm eff}$. Solid: EVEREST, all 150 objects; dashed: EVEREST, Upper Sco; dotted: PDCSAP.\label{fig}}
+\end{figure}
+
+\begin{thebibliography}{}
+\bibitem[Baraffe et al.(2015)]{BHAC15} Baraffe, I., Homeier, D., Allard, F., \& Chabrier, G. 2015, A\&A, 577, A42
+\bibitem[David et al.(2016)]{David16} David, T.~J., Hillenbrand, L.~A., Cody, A.~M., et al. 2016, ApJ, 816, 21
+\bibitem[Esplin \& Luhman(2020)]{EL20} Esplin, T.~L., \& Luhman, K.~L. 2020, AJ, 159, 282
+\bibitem[Hedges et al.(2018)]{Hedges18} Hedges, C., Hodgkin, S., \& Kennedy, G. 2018, MNRAS, 476, 2968
+\bibitem[Howell et al.(2014)]{Howell14} Howell, S.~B., Sobeck, C., Haas, M., et al. 2014, PASP, 126, 398
+\bibitem[Kreidberg(2015)]{batman} Kreidberg, L. 2015, PASP, 127, 1161
+\bibitem[Lodieu et al.(2015)]{Lodieu15} Lodieu, N., Alonso, R., Gonz\'alez Hern\'andez, J.~I., et al. 2015, A\&A, 584, A128
+\bibitem[Luger et al.(2016)]{Luger16} Luger, R., Agol, E., Kruse, E., et al. 2016, AJ, 152, 100
+\bibitem[Luger et al.(2018)]{Luger18} Luger, R., Kruse, E., Foreman-Mackey, D., Agol, E., \& Saunders, N. 2018, AJ, 156, 99
+\bibitem[Luhman(2018)]{L18} Luhman, K.~L. 2018, AJ, 156, 271
+\bibitem[Luhman \& Esplin(2020)]{LE20} Luhman, K.~L., \& Esplin, T.~L. 2020, AJ, 160, 44
+\bibitem[Rizzuto et al.(2017)]{Rizzuto17} Rizzuto, A.~C., Mann, A.~W., Vanderburg, A., Kraus, A.~L., \& Covey, K.~R. 2017, AJ, 154, 224
+\bibitem[Roggero et al.(2021)]{Roggero21} Roggero, N., Bouvier, J., Rebull, L.~M., \& Cody, A.~M. 2021, A\&A, 651, A44
+\bibitem[Sagear et al.(2020)]{Sagear20} Sagear, S.~A., Ballard, S., et al. 2020, AJ, 160, 19
+\bibitem[Sestovic \& Demory(2020)]{SD20} Sestovic, M., \& Demory, B.-O. 2020, A\&A, 641, A170
+\end{thebibliography}
+
+\end{document}
