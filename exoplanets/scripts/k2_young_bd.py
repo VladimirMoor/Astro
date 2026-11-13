@@ -9,7 +9,7 @@ For each light curve:
 2. Flares are masked first (0.05 d before to 0.3 d after the peak): a running median dragged up
    by a flare leaves false dips next to it. Variability: young brown dwarfs rotate in 0.2-5 d
    with spot amplitudes of up to several %. If the Lomb-Scargle peak (0.05-15 d) has power
-   > 0.05, a phase curve (binned median) is divided out in chunks of ~10 d (spots evolve); then
+   > 0.05, a 3-harmonic Fourier series (low points clipped) is divided out in chunks of ~10 d (spots evolve); then
    a running median of 0.5 d is divided out. Remaining positive outliers (> 4 sigma) and
    isolated low points (> 5 sigma, no neighbour below 2 sigma) are removed.
    Dilution: the aperture brightness (median SAP flux, Kp = 12 at 1.74e5 e-/s) is compared
@@ -63,6 +63,7 @@ R_JUP_RSUN = 0.10045
 SNR_PERIODIC, SNR_SINGLE = 9.0, 10.0
 KP_ZERO, FLUX_ZERO = 12.0, 1.74e5  # Kp = 12 gives 1.74e5 e-/s (Kepler Instrument Handbook)
 MAX_SEP, MAX_SCATTER = 1.0, 0.1  # arcsec; per-cadence scatter above 10 %: unusable
+NHARM = 3  # harmonics of the spot-modulation model
 # Teff of young late-M (Luhman et al. 2003) and early L dwarfs (approximate)
 SPT_TEFF = np.array([[6, 2990], [6.5, 2935], [7, 2880], [7.5, 2795], [8, 2710], [8.5, 2555],
                      [9, 2400], [9.5, 2300], [10, 2200], [11, 2100], [12, 2000], [13, 1900],
@@ -70,30 +71,60 @@ SPT_TEFF = np.array([[6, 2990], [6.5, 2935], [7, 2880], [7.5, 2795], [8, 2710], 
 
 
 # ---------------------------------------------------------------- data
-def lc_path(epic, c):
+EVEREST_DIR = ROOT / "data" / "young_bd" / "everest"
+SOURCES = ("pdcsap", "everest")
+EVEREST_OUTLIER = 1 << 24  # EVEREST QUALITY bit "outlier" (bit 25, counting from 1)
+
+
+def lc_path(epic, c, source="pdcsap"):
+    if source == "everest":
+        return EVEREST_DIR / f"hlsp_everest_k2_llc_{epic}-c{c:02d}_kepler_v2.0_lc.fits"
     return LC_DIR / f"ktwo{epic}-c{c:02d}_llc.fits"
 
 
-def download(epic, c):
-    p = lc_path(epic, c)
+def lc_url(epic, c, source="pdcsap"):
+    e = str(epic)
+    if source == "everest":  # EVEREST 2.0 (Luger et al. 2018), pixel-level decorrelation
+        return (f"https://archive.stsci.edu/hlsps/everest/v2/c{c:02d}/{e[:4]}00000/{e[4:9]}/"
+                f"hlsp_everest_k2_llc_{e}-c{c:02d}_kepler_v2.0_lc.fits")
+    return (f"https://archive.stsci.edu/missions/k2/lightcurves/c{c}/{e[:4]}00000/{e[4:6]}000/"
+            f"ktwo{e}-c{c:02d}_llc.fits")
+
+
+def download(epic, c, source="pdcsap"):
+    p = lc_path(epic, c, source)
     if p.exists() and p.stat().st_size > 0:
         return p
-    e = str(epic)
-    url = (f"https://archive.stsci.edu/missions/k2/lightcurves/c{c}/{e[:4]}00000/{e[4:6]}000/"
-           f"ktwo{e}-c{c:02d}_llc.fits")
+    p.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with urllib.request.urlopen(url, timeout=120) as r:
+        with urllib.request.urlopen(lc_url(epic, c, source), timeout=180) as r:
             data = r.read()
     except Exception as exc:  # noqa: BLE001
-        print(f"  {epic} c{c}: {exc}")
+        print(f"  {epic} c{c} {source}: {exc}")
         return None
     p.write_bytes(data)
     return p
 
 
-def load(path):
-    """Normalised flux on the regular cadence grid (NaN in gaps); time in BKJD."""
-    with fits.open(path) as h:
+def on_grid(cad, t, flux, ok):
+    """Flux on the regular cadence grid (NaN in gaps), normalised; time filled linearly."""
+    n = cad.max() - cad.min() + 1
+    grid_t = np.full(n, np.nan)
+    i = cad - cad.min()
+    good_t = np.isfinite(t)
+    grid_t[i[good_t]] = t[good_t]
+    k = np.arange(n)
+    fin = np.isfinite(grid_t)
+    grid_t = np.interp(k, k[fin], grid_t[fin])
+    f = np.full(n, np.nan)
+    f[i[ok]] = flux[ok]
+    return grid_t, f / np.nanmedian(f)
+
+
+def load(epic, c, source="pdcsap"):
+    """Normalised flux on the regular cadence grid (NaN in gaps), time in BKJD, the light-curve
+    type and the brightness of the official aperture (median SAP flux, as Kp)."""
+    with fits.open(lc_path(epic, c, "pdcsap")) as h:
         d = h[1].data
         cad, t, q = d["CADENCENO"], d["TIME"], d["SAP_QUALITY"]
         flux = d["PDCSAP_FLUX"].astype(float)
@@ -103,19 +134,19 @@ def load(path):
         sap = np.nanmedian(d["SAP_FLUX"][q == 0])
     with np.errstate(invalid="ignore", divide="ignore"):
         kp_meas = KP_ZERO - 2.5 * np.log10(sap / FLUX_ZERO)  # brightness in the aperture
+    if source == "everest":
+        # FCOR: PLD-detrended and CBV-corrected. EVEREST's QUALITY = 0, except that EVEREST's
+        # own outlier bit (2^24) is ignored: it flags the in-dip points of any dip deeper than a
+        # few per cent (both known dippers lose their dips), so it would remove giant-planet
+        # transits. The official SAP_QUALITY instead lets through cadences that EVEREST flags
+        # from the target pixel file (2^22) and that carry most of the junk.
+        with fits.open(lc_path(epic, c, "everest")) as h:
+            d = h[1].data
+            cad, t = d["CADN"].astype(int), d["TIME"]
+            q = d["QUALITY"].astype(np.int64) & ~np.int64(EVEREST_OUTLIER)
+            flux, src = d["FCOR"].astype(float), "EVEREST"
     ok = (q == 0) & np.isfinite(flux) & np.isfinite(t)
-    n = cad.max() - cad.min() + 1
-    grid_t = np.full(n, np.nan)
-    i = cad - cad.min()
-    good_t = np.isfinite(t)
-    grid_t[i[good_t]] = t[good_t]
-    # fill the time of missing cadences linearly
-    k = np.arange(n)
-    fin = np.isfinite(grid_t)
-    grid_t = np.interp(k, k[fin], grid_t[fin])
-    f = np.full(n, np.nan)
-    f[i[ok]] = flux[ok]
-    f /= np.nanmedian(f)
+    grid_t, f = on_grid(cad, t, flux, ok)
     return grid_t, f, src, kp_meas
 
 
@@ -148,25 +179,30 @@ def rotation_model(t, f):
     model = np.ones_like(f)
     if power < 0.05:
         return model, P, power
-    nb = int(np.clip(P / 0.04, 12, 150))
+    # A smooth Fourier series (NHARM harmonics) and not a binned phase curve: a binned median
+    # with ~1-h bins reproduces a transit whose period the periodogram picked up and erases it.
+    # Points more than 3 sigma below the fit are dropped and the fit repeated (dips protected).
     chunk = max(10.0, 3 * P)
     edges = np.arange(t[0], t[-1] + chunk, chunk)
+
+    def design(x):
+        cols = [np.ones_like(x)]
+        for h in range(1, NHARM + 1):
+            cols += [np.sin(2 * np.pi * h * x / P), np.cos(2 * np.pi * h * x / P)]
+        return np.array(cols).T
+
     for a, b in zip(edges[:-1], edges[1:]):
         s = (t >= a) & (t < b)
         sm = s & m
-        if sm.sum() < 3 * nb:
+        if sm.sum() < 50:
             sm = m  # too little data in the chunk: whole light curve
-        ph = (t[sm] / P) % 1
-        idx = (ph * nb).astype(int)
-        med = np.array([np.median(f[sm][idx == k]) if np.any(idx == k) else np.nan
-                        for k in range(nb)])
-        ok = np.isfinite(med)
-        if ok.sum() < nb // 2:
-            continue
-        centres = (np.arange(nb) + 0.5) / nb
-        cx = np.concatenate([centres[ok] - 1, centres[ok], centres[ok] + 1])
-        cy = np.tile(med[ok], 3)
-        model[s] = np.interp((t[s] / P) % 1, cx, cy)
+        use = sm.copy()
+        for _ in range(3):
+            coef, *_ = np.linalg.lstsq(design(t[use]), f[use], rcond=None)
+            res = f - design(t) @ coef
+            sd = 1.4826 * np.nanmedian(np.abs(res[sm]))
+            use = sm & (res > -3 * sd)
+        model[s] = (design(t[s]) @ coef)
     return model, P, power
 
 
@@ -364,12 +400,12 @@ def plot_bls(t, f, r, row, out):
 
 # ---------------------------------------------------------------- main
 def process(args):
-    row, isos, seed = args
+    row, isos, seed, source = args
     row = SimpleNamespace(**row)
-    p = lc_path(row.epic, row.campaign)
-    if not p.exists():
+    if not (lc_path(row.epic, row.campaign).exists()
+            and lc_path(row.epic, row.campaign, source).exists()):
         return None, None
-    t, f, src, kp_meas = load(p)
+    t, f, src, kp_meas = load(row.epic, row.campaign, source)
     if np.isfinite(f).sum() < 500:
         return None, None
     r, prot, power = clean(t, f)
@@ -403,6 +439,8 @@ def main():
     ap.add_argument("--out", default="results/k2_young_bd")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--plots", type=int, default=25, help="plot the N highest BLS S/N")
+    ap.add_argument("--source", choices=SOURCES, default="pdcsap",
+                    help="official PDCSAP or EVEREST 2.0 light curves")
     args = ap.parse_args()
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -411,13 +449,15 @@ def main():
     s = s.drop_duplicates(["epic", "campaign"]).reset_index(drop=True)
     with ThreadPoolExecutor(args.workers) as ex:
         paths = list(ex.map(lambda x: download(*x), zip(s.epic, s.campaign)))
+        if args.source != "pdcsap":
+            paths = list(ex.map(lambda x: download(*x, args.source), zip(s.epic, s.campaign)))
     print(f"downloaded {sum(p is not None for p in paths)} of {len(s)}")
     tracks = bhac15()
     isos = {k: iso(tracks, v) for k, v in AGE_MYR.items()}
     rows, curves = [], {}
-    jobs = [(row, isos, i) for i, row in enumerate(s.to_dict("records"))]
+    jobs = [(row, isos, i, args.source) for i, row in enumerate(s.to_dict("records"))]
     with ProcessPoolExecutor(args.workers) as ex:
-        for (row, _, _), (res, c) in zip(jobs, ex.map(process, jobs)):
+        for (row, _, _, _), (res, c) in zip(jobs, ex.map(process, jobs)):
             if res is None:
                 print(f"  {row['epic']} c{row['campaign']}: no usable light curve")
                 continue

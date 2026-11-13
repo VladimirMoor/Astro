@@ -2,7 +2,7 @@
 common-mode veto, sensitivity, the number of brown dwarfs effectively searched, and the expected
 yield.
 
-    .venv/bin/python scripts/k2_young_bd_summary.py [--out results/k2_young_bd]
+    .venv/bin/python scripts/k2_young_bd_summary.py [--out results/k2_young_bd] [--source everest]
 
 1. Events: in every usable light curve, local maxima of the box-depth series (1 h and 2 h)
    above 6 sigma_box. Per campaign, 0.25-d bins holding events of >= 4 light curves are
@@ -35,13 +35,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import k2_young_bd as k  # noqa: E402
 
 RADII = [1.0, 2.0, 4.0, 11.2]
+SRC = "pdcsap"  # light-curve source, set from --source
 ETA_SD20 = 0.20
 
 
 def events(u):
     ev = []
     for r in u.itertuples():
-        t, f, _, _ = k.load(k.lc_path(r.epic, r.campaign))
+        t, f, _, _ = k.load(r.epic, r.campaign, SRC)
         res, _, _ = k.clean(t, f)
         for n in [2, 4]:
             bd = k.box_depths(res, n)
@@ -77,7 +78,10 @@ def on_common_mode(times, c, bad, campaign_start):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/k2_young_bd")
+    ap.add_argument("--source", choices=k.SOURCES, default="pdcsap")
     args = ap.parse_args()
+    global SRC
+    SRC = args.source
     out = ROOT / args.out
     d = pd.read_csv(out / "per_lc.csv", dtype={"epic": str})
     u = d[d.usable].copy()
@@ -98,7 +102,7 @@ def main():
     bad, _ = common_mode(e, u)
     starts = {}
     for r in u.itertuples():
-        t, _, _, _ = k.load(k.lc_path(r.epic, r.campaign))
+        t, _, _, _ = k.load(r.epic, r.campaign, SRC)
         starts[r.campaign] = min(starts.get(r.campaign, np.inf), t[0])
     for c, (t0, bins) in bad.items():
         print(f"  campaign {c}: common-mode times {sorted(round(t0 + 0.25 * b, 2) for b in bins)}")
@@ -107,7 +111,7 @@ def main():
     cand = []
     for r in u[u.bls_snr > thr].itertuples():
         P, t0 = r.bls_p, r.bls_t0
-        t, f, _, _ = k.load(k.lc_path(r.epic, r.campaign))
+        t, f, _, _ = k.load(r.epic, r.campaign, SRC)
         res, _, _ = k.clean(t, f)
         m = np.isfinite(res)
         ep = np.unique(np.round((t[m][np.abs(((t[m] - t0 + P / 2) % P) - P / 2) < r.bls_dur_h / 48]
