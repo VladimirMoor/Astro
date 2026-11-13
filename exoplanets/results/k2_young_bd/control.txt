@@ -1,0 +1,10 @@
+
+EPIC 203710387 C2: USco EB, M4.5+M5 (Lodieu et al. 2015; David et al. 2016), P = 2.809 d
+  PDCSAP                         BLS P 1.4045 d  depth 0.049  S/N 100.0  N_tr 22; in-eclipse cadences kept after mask: 74/232, after cleaning: 66/232
+  EVEREST strict                 BLS P 1.4047 d  depth 0.007  S/N 19.2  N_tr 18; in-eclipse cadences kept after mask: 39/232, after cleaning: 7/232
+  EVEREST, outlier bit ignored   BLS P 1.4047 d  depth 0.043  S/N 127.9  N_tr 37; in-eclipse cadences kept after mask: 143/232, after cleaning: 131/232
+
+EPIC 203868608 C2: USco EB in a triple (David et al. 2016), P = 4.541 d
+  PDCSAP                         BLS P 4.5395 d  depth 0.098  S/N 266.1  N_tr 9; in-eclipse cadences kept after mask: 36/70, after cleaning: 29/70
+  EVEREST strict                 BLS P 4.5395 d  depth 0.025  S/N 52.9  N_tr 2; in-eclipse cadences kept after mask: 1/70, after cleaning: 0/70
+  EVEREST, outlier bit ignored   BLS P 4.5409 d  depth 0.072  S/N 277.5  N_tr 12; in-eclipse cadences kept after mask: 22/70, after cleaning: 18/70

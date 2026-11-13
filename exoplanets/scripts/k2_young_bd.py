@@ -235,12 +235,24 @@ def clean(t, f):
     s = 1.4826 * np.nanmedian(np.abs(r - np.nanmedian(r)))
     r[r > 4 * s] = np.nan  # flares
     r[np.abs(r) > 0.6] = np.nan  # no transit is deeper than 60 %
-    # isolated low points (cosmic rays, pointing glitches): > 5 sigma below, neither
-    # neighbour below 2 sigma; a transit of >= 1 h covers >= 2 cadences
-    lo = np.nan_to_num(r, nan=0.0) < -5 * s
-    nb_lo = np.nan_to_num(r, nan=0.0) < -2 * s
-    left, right = np.roll(nb_lo, 1), np.roll(nb_lo, -1)
-    r[lo & ~left & ~right] = np.nan
+    # isolated low points (cosmic rays, pointing glitches): > 5 sigma below, and neither
+    # neighbour below 2 sigma and at least a quarter of the point's depth. A transit of >= 1 h
+    # covers >= 2 cadences, and for most phasings the shallower of them is >= 25 % of the
+    # deeper; the few shortest transits lost in the worst phasing show up in the injections.
+    # A masked neighbour is replaced by the nearest valid cadence within 3 (masks punch holes
+    # into real eclipses, as in the control binaries of k2_young_bd_control.py).
+    x = np.nan_to_num(r, nan=0.0)
+    lo = x < -5 * s
+
+    def nearest(step):
+        nb = np.full(len(r), np.nan)
+        for j in (3, 2, 1):  # the nearest valid one wins
+            sh = np.roll(r, step * j)
+            nb = np.where(np.isfinite(sh), sh, nb)
+        return np.nan_to_num(nb, nan=0.0)
+    nb = np.minimum(nearest(1), nearest(-1))
+    deep_nb = (nb < -2 * s) & (nb < 0.25 * x)
+    r[lo & ~deep_nb] = np.nan
     return r, P, power
 
 
