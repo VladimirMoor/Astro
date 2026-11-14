@@ -3,8 +3,8 @@
     .venv/bin/python scripts/k2_young_bd_note_fig.py
 
 (a) median smallest detectable radius against period (best campaign per object, at the
-    empirical threshold); (b) 90 % upper limit on the fraction of young brown dwarfs with a
-    planet larger than R_p at P = 1-20 d (log-uniform), from N_eff with the injection-calibrated
+    empirical threshold of its period range, 0.2-1 d or 1-40 d); (b) 90 % upper limit on the
+    fraction of young brown dwarfs with a planet larger than R_p at P = 1-20 d (log-uniform), from N_eff with the injection-calibrated
     recovery. EVEREST for all 150 objects and for Upper Sco, PDCSAP for comparison.
 Writes results/k2_young_bd/note/fig_limits.png and .pdf, and limits_vs_radius.csv.
 """
@@ -47,16 +47,22 @@ def main():
     rows = []
     for label, src, region, col, ls in SERIES:
         u = usable(src)
-        thr = float(np.percentile(u.inv_snr, 99))  # threshold of the whole run
+        # thresholds of the run in each period range (1-40 d and 0.2-1 d)
+        thr = {pre: float(np.percentile(u[f"{pre}inv_snr"], 99)) for pre in k.BLS_RANGES}
+        scale = np.sqrt(np.array([thr["" if p >= k.BLS_RANGES[""][0] else "s"]
+                                  for p in k.P_GRID]) / k.SNR_PERIODIC)
         g = u if region is None else u[u.region == region]
         # (a) R_min(P): analytic S/N 9 values of per_lc.csv scaled to the threshold
         pcols = [f"rp_{p}" for p in k.P_GRID]
         g2 = g.copy()
         g2[pcols] = g2[pcols].fillna(np.inf)
         best = g2.loc[g2.groupby("twomass")[f"rp_{k.P_GRID[10]}"].idxmin()]
-        rmed = np.median(best[pcols].to_numpy(), axis=0) * np.sqrt(thr / k.SNR_PERIODIC)
+        rmed = np.median(best[pcols].to_numpy(), axis=0) * scale
         n = best.twomass.nunique()
-        ax[0].plot(k.P_GRID, rmed, color=col, ls=ls, lw=2, label=f"{label} ({n})")
+        # the two period ranges have separate thresholds: no line across 1 d
+        lo = k.P_GRID < k.BLS_RANGES[""][0]
+        ax[0].plot(k.P_GRID[~lo], rmed[~lo], color=col, ls=ls, lw=2, label=f"{label} ({n})")
+        ax[0].plot(k.P_GRID[lo], rmed[lo], color=col, ls=ls, lw=2)
         # (b) limit vs radius with the calibrated recovery of this source
         cal = pd.read_csv((RES / "everest" if src == "everest" else RES)
                           / "injection_calibration.csv")
@@ -69,6 +75,7 @@ def main():
     for R, name in [(1, "Earth"), (3.9, "Neptune"), (11.2, "Jupiter")]:
         ax[0].axhline(R, color="0.6", lw=0.6, zorder=0)
         ax[0].text(0.31, R * 1.06, name, fontsize=7, color="0.4")
+    ax[0].axvline(k.BLS_RANGES[""][0], color="0.85", lw=0.8, zorder=0)
     ax[0].set(xscale="log", yscale="log", xlim=(0.3, 20), ylim=(0.8, 40),
               xlabel="orbital period (d)", ylabel="smallest detectable radius (R$_\\oplus$)")
     ax[0].set_xticks([0.3, 1, 3, 10, 20])

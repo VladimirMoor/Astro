@@ -1,20 +1,65 @@
 
 EPIC 203710387 C2: USco EB, M4.5+M5 (Lodieu et al. 2015; David et al. 2016), P = 2.809 d
-  PDCSAP                         BLS P 1.4045 d (matches)  depth 0.0493  S/N 100.0  N_tr 22; in-eclipse cadences kept after mask: 74/232, after cleaning: 66/232
-  EVEREST strict                 BLS P 1.4047 d (matches)  depth 0.0069  S/N 19.2  N_tr 18; in-eclipse cadences kept after mask: 39/232, after cleaning: 7/232
-  EVEREST, outlier bit ignored   BLS P 1.4047 d (matches)  depth 0.0431  S/N 127.9  N_tr 37; in-eclipse cadences kept after mask: 143/232, after cleaning: 131/232
+  PDCSAP:
+    pass 1: BLS P 1.4046 d (matches)  depth 0.0490  S/N 97.1  N_tr 21
+    pass 2: BLS P 8.2170 d (no match)  depth 0.0206  S/N 9.7  N_tr 1
+    pass 3: BLS P 18.5955 d (no match)  depth 0.0071  S/N 4.7  N_tr 2
+    in-eclipse cadences kept after mask: 74/231, after cleaning: 66/231
+  EVEREST strict:
+    pass 1: BLS P 1.4048 d (matches)  depth 0.0068  S/N 15.6  N_tr 18
+    pass 2: BLS P 1.4046 d (matches)  depth 0.0052  S/N 11.3  N_tr 16
+    pass 3: BLS P 19.2404 d (no match)  depth 0.0040  S/N 3.8  N_tr 2
+    in-eclipse cadences kept after mask: 40/231, after cleaning: 8/231
+  EVEREST, outlier bit ignored:
+    pass 1: BLS P 1.4046 d (matches)  depth 0.0424  S/N 122.5  N_tr 35
+    in-eclipse cadences kept after mask: 144/231, after cleaning: 132/231
 
 EPIC 203868608 C2: USco EB in a hierarchical multiple (David et al. 2016), P = 4.541 d
-  PDCSAP                         BLS P 4.5395 d (matches)  depth 0.0978  S/N 266.1  N_tr 9; in-eclipse cadences kept after mask: 36/70, after cleaning: 29/70
-  EVEREST strict                 BLS P 4.5395 d (matches)  depth 0.0245  S/N 52.9  N_tr 2; in-eclipse cadences kept after mask: 1/70, after cleaning: 0/70
-  EVEREST, outlier bit ignored   BLS P 4.5409 d (matches)  depth 0.0724  S/N 277.5  N_tr 12; in-eclipse cadences kept after mask: 22/70, after cleaning: 18/70
+  PDCSAP:
+    pass 1: BLS P 4.5402 d (matches)  depth 0.0978  S/N 266.1  N_tr 9
+    pass 2: BLS P 4.5430 d (matches)  depth 0.0781  S/N 182.0  N_tr 9
+    pass 3: BLS P 20.8651 d (no match)  depth 0.0043  S/N 5.5  N_tr 2
+    in-eclipse cadences kept after mask: 35/69, after cleaning: 29/69
+  EVEREST strict:
+    pass 1: BLS P 4.5430 d (matches)  depth 0.0245  S/N 52.9  N_tr 2
+    pass 2: BLS P 1.1064 d (no match)  depth 0.0012  S/N 12.9  N_tr 47
+    in-eclipse cadences kept after mask: 0/69, after cleaning: 0/69
+  EVEREST, outlier bit ignored:
+    pass 1: BLS P 4.5409 d (matches)  depth 0.0743  S/N 284.7  N_tr 12
+    pass 2: BLS P 4.5416 d (matches)  depth 0.0630  S/N 210.8  N_tr 9
+    pass 3: BLS P 1.1045 d (no match)  depth 0.0006  S/N 4.0  N_tr 50
+    in-eclipse cadences kept after mask: 22/69, after cleaning: 18/69
 
 EPIC 205117205 C2: K2-33 b, USco M3, P_rot ~6.3 d (David et al. 2016b; Mann et al. 2016), P = 5.425 d
-  PDCSAP                         BLS P 10.8515 d (matches)  depth 0.0027  S/N 6.6  N_tr 5; in-eclipse cadences kept after mask: 27/46, after cleaning: 27/46
-  EVEREST strict                 BLS P 5.4235 d (matches)  depth 0.0017  S/N 23.4  N_tr 10; in-eclipse cadences kept after mask: 16/46, after cleaning: 16/46
-  EVEREST, outlier bit ignored   BLS P 5.4268 d (matches)  depth 0.0018  S/N 25.9  N_tr 11; in-eclipse cadences kept after mask: 27/46, after cleaning: 27/46
+  PDCSAP:
+    pass 1: BLS P 10.8542 d (matches)  depth 0.0027  S/N 6.6  N_tr 5
+    pass 2: BLS P 6.8508 d (no match)  depth 0.0014  S/N 4.0  N_tr 7
+    pass 3: BLS P 22.3646 d (no match)  depth 0.0033  S/N 7.7  N_tr 3
+    in-eclipse cadences kept after mask: 79/130, after cleaning: 66/130
+  EVEREST strict:
+    pass 1: BLS P 5.4242 d (matches)  depth 0.0017  S/N 23.4  N_tr 10
+    pass 2: BLS P 18.8366 d (no match)  depth 0.0009  S/N 6.4  N_tr 3
+    pass 3: BLS P 28.0888 d (no match)  depth 0.0007  S/N 4.5  N_tr 2
+    in-eclipse cadences kept after mask: 70/130, after cleaning: 66/130
+  EVEREST, outlier bit ignored:
+    pass 1: BLS P 5.4283 d (matches)  depth 0.0018  S/N 26.0  N_tr 11
+    pass 2: BLS P 19.6529 d (no match)  depth 0.0008  S/N 6.1  N_tr 3
+    pass 3: BLS P 10.8295 d (matches)  depth 0.0007  S/N 5.0  N_tr 3
+    in-eclipse cadences kept after mask: 84/130, after cleaning: 81/130
 
 EPIC 210818897 C4: V1298 Tau c, d, b (David et al. 2019), P = 8.25, 12.4, 24.14 d
-  PDCSAP                         BLS P 11.7803 d (NO match)  depth 0.0024  S/N 10.5  N_tr 5; in-eclipse cadences kept after mask: 49/55, after cleaning: 32/55
-  EVEREST strict                 BLS P 19.5958 d (NO match)  depth 0.0127  S/N 99.9  N_tr 1; in-eclipse cadences kept after mask: 36/55, after cleaning: 22/55
-  EVEREST, outlier bit ignored   BLS P 19.5958 d (NO match)  depth 0.0127  S/N 97.7  N_tr 1; in-eclipse cadences kept after mask: 40/55, after cleaning: 24/55
+  PDCSAP:
+    pass 1: BLS P 17.6993 d (no match)  depth 0.0020  S/N 7.8  N_tr 4
+    pass 2: BLS P 33.2438 d (no match)  depth 0.0015  S/N 5.1  N_tr 3
+    pass 3: BLS P 10.1587 d (no match)  depth 0.0010  S/N 4.9  N_tr 6
+    in-eclipse cadences kept after mask: 25/28, after cleaning: 13/28
+  EVEREST strict:
+    pass 1: BLS P 24.1650 d (matches)  depth 0.0046  S/N 24.6  N_tr 3
+    pass 2: BLS P 8.2519 d (matches)  depth 0.0011  S/N 10.2  N_tr 9
+    pass 3: BLS P 34.2926 d (no match)  depth 0.0027  S/N 9.8  N_tr 1
+    in-eclipse cadences kept after mask: 19/28, after cleaning: 19/28
+  EVEREST, outlier bit ignored:
+    pass 1: BLS P 24.1650 d (matches)  depth 0.0044  S/N 23.6  N_tr 3
+    pass 2: BLS P 34.5063 d (no match)  depth 0.0031  S/N 13.3  N_tr 2
+    pass 3: BLS P 8.2519 d (matches)  depth 0.0010  S/N 9.2  N_tr 9
+    in-eclipse cadences kept after mask: 20/28, after cleaning: 20/28

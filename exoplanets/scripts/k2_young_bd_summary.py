@@ -7,12 +7,15 @@ yield.
 1. Events: in every usable light curve, local maxima of the box-depth series (1 h and 2 h)
    above 6 sigma_box. Per campaign, 0.25-d bins holding events of >= 4 light curves are
    common-mode (spacecraft) times, as are the first 0.5 d of a campaign.
-2. Threshold: the detection S/N is set to the 99th percentile of the BLS S/N of the inverted
-   light curves (bumps instead of dips), so that roughly 1-2 of the ~160 light curves pass by
-   noise alone. The nominal S/N 9 (stage-7 50 % point) is kept as the optimistic case.
-3. Candidates: BLS signals above the threshold whose transits do not fall on common-mode times;
-   each gets a plot (results/k2_young_bd/bls/).
-4. Sensitivity: R_min(P) from k2_young_bd.py (S/N 9) scaled by sqrt(threshold / 9).
+2. Threshold: in each period range of the search (1-40 d and 0.2-1 d) the detection S/N is the
+   99th percentile of the BLS S/N of the inverted light curves (bumps instead of dips), so that
+   roughly 1-2 of the ~160 light curves pass by noise alone. The nominal S/N 9 (stage-7 50 %
+   point) is kept as the optimistic case.
+3. Candidates: BLS signals of any pass above the threshold of their range whose transits do not
+   fall on common-mode times; each gets a plot
+   (<out>/bls/<epic>_c<campaign>_<range>p<pass>.png, range "" or "s").
+4. Sensitivity: R_min(P) from k2_young_bd.py (S/N 9) scaled by sqrt(threshold / 9), with the
+   threshold of the range that holds P.
    N_eff(R, P) = sum over light curves of P_transit * [R_min < R] (one entry per object, the
    best campaign), the number of brown dwarfs in which a planet of R at P would be found.
    With no detection the 90 % upper limit on the fraction with such a planet is 2.3 / N_eff.
@@ -21,6 +24,7 @@ yield.
 """
 import argparse
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import matplotlib
@@ -93,9 +97,14 @@ def main():
     print(f"diluted by a brighter neighbour (< 0.5 of the aperture flux): "
           f"{(u.dilution < 0.5).sum()}")
 
-    thr = float(np.percentile(u.inv_snr, 99))
-    print(f"BLS S/N, dips: median {u.bls_snr.median():.1f}, 99% {np.percentile(u.bls_snr, 99):.1f}; "
-          f"bumps (inverted): median {u.inv_snr.median():.1f}, 99% {thr:.1f}, max {u.inv_snr.max():.1f}")
+    thrs = {}
+    for pre, (lo, hi) in k.BLS_RANGES.items():
+        b, i_ = u[f"{pre}bls_snr"], u[f"{pre}inv_snr"]
+        thrs[pre] = float(np.percentile(i_, 99))
+        print(f"BLS S/N at {lo:g}-{hi:g} d, dips: median {b.median():.1f}, 99% "
+              f"{np.percentile(b, 99):.1f}; bumps (inverted): median {i_.median():.1f}, 99% "
+              f"{thrs[pre]:.1f}, max {i_.max():.1f}")
+    thr = thrs[""]
 
     e = events(u)
     e.to_csv(out / "events_6sigma.csv", index=False)
@@ -109,28 +118,40 @@ def main():
 
     # candidates
     cand = []
-    for r in u[u.bls_snr > thr].itertuples():
-        P, t0 = r.bls_p, r.bls_t0
+    npass = max(int(c[3:].split("_")[0]) for c in u.columns
+                if c.startswith("bls") and c[3:4].isdigit())
+    for r, pre, i in ((r, pre, i) for r in u.itertuples() for pre in k.BLS_RANGES
+                      for i in range(1, npass + 1)):
+        g = {key: getattr(r, f"{pre}bls{i}_{key}", np.nan)
+             for key in ("p", "t0", "dur_h", "depth", "ntr", "snr")}
+        if not g["snr"] > thrs[pre]:
+            continue
+        P, t0 = g["p"], g["t0"]
         t, f, _, _ = k.load(r.epic, r.campaign, SRC)
         res, _, _ = k.clean(t, f)
         m = np.isfinite(res)
-        ep = np.unique(np.round((t[m][np.abs(((t[m] - t0 + P / 2) % P) - P / 2) < r.bls_dur_h / 48]
-                                 - t0) / P))
+        ep = np.unique(np.round((t[m][np.abs(((t[m] - t0 + P / 2) % P) - P / 2)
+                                      < g["dur_h"] / 48] - t0) / P))
         times = t0 + ep * P
         cm = on_common_mode(times, r.campaign, bad, starts[r.campaign])
-        cand.append(dict(epic=r.epic, campaign=r.campaign, twomass=r.twomass, region=r.region,
-                         spt=r.spt, P=P, t0=t0, depth=r.bls_depth, dur_h=r.bls_dur_h,
-                         n_tr=r.bls_ntr, snr=r.bls_snr, dilution=r.dilution,
-                         n_common_mode=int(cm.sum()), times=" ".join(f"{x:.2f}" for x in times),
+        cand.append(dict(epic=r.epic, campaign=r.campaign, bls_pass=f"{pre}{i}",
+                         twomass=r.twomass,
+                         region=r.region, spt=r.spt, P=P, t0=t0, depth=g["depth"],
+                         dur_h=g["dur_h"], n_tr=g["ntr"], snr=g["snr"],
+                         dilution=r.dilution, n_common_mode=int(cm.sum()),
+                         times=" ".join(f"{x:.2f}" for x in times),
                          survives=bool((~cm).sum() >= 1 and cm.sum() == 0)))
         if cand[-1]["survives"]:
-            k.plot_bls(t, f, res, r, out / "bls" / f"{r.epic}_c{r.campaign}.png")
+            row = SimpleNamespace(**{**r._asdict(), **{f"bls_{a}": b for a, b in g.items()}})
+            k.plot_bls(t, f, res, row,
+                       out / "bls" / f"{r.epic}_c{r.campaign}_{pre}p{i}.png")
     cand = pd.DataFrame(cand).sort_values("snr", ascending=False)
     cand.to_csv(out / "candidates.csv", index=False)
     pd.set_option("display.width", 220)
-    print(f"\nBLS signals above S/N {thr:.1f}: {len(cand)}, not on common-mode times: "
+    print(f"\nBLS signals above S/N {thr:.1f} (1-40 d) or {thrs['s']:.1f} (0.2-1 d, pass "
+          f"'s<i>'): {len(cand)}, not on common-mode times: "
           f"{cand.survives.sum()}")
-    print(cand[["epic", "campaign", "region", "spt", "P", "depth", "dur_h", "n_tr", "snr",
+    print(cand[["epic", "campaign", "bls_pass", "region", "spt", "P", "depth", "dur_h", "n_tr", "snr",
                 "dilution", "n_common_mode", "survives"]].round(4).to_string(index=False))
 
     # sensitivity
@@ -138,9 +159,11 @@ def main():
     P = np.array([float(c[3:]) for c in pcols])
     rows = []
     best = u.loc[u.groupby("twomass")[f"rp_{k.P_GRID[10]}"].idxmin()]  # best campaign per object
-    for label, s in [("S/N 9", 1.0), (f"S/N {thr:.0f}", np.sqrt(thr / k.SNR_PERIODIC))]:
+    for label, sc in [("nominal S/N 9", {pre: 1.0 for pre in thrs}),
+                      (f"empirical S/N {thr:.1f}", {pre: np.sqrt(x / k.SNR_PERIODIC)
+                                                    for pre, x in thrs.items()})]:
         for p, c in zip(P, pcols):
-            rp = best[c].to_numpy() * s
+            rp = best[c].to_numpy() * sc["" if p >= k.BLS_RANGES[""][0] else "s"]
             ptr = best[f"ptr_{p}"].to_numpy()
             row = dict(case=label, P=p, rmin_q25=np.nanpercentile(rp, 25),
                        rmin_med=np.nanmedian(rp), rmin_q75=np.nanpercentile(rp, 75),
@@ -184,7 +207,7 @@ def main():
     ax[0].set_xlabel("period (d)"); ax[0].set_ylabel("smallest detectable radius (R$_\\oplus$)")
     ax[0].set_title(f"K2, {len(best)} young brown dwarfs (quartiles shaded)", fontsize=10)
     ax[0].legend(fontsize=8)
-    g = sens[sens.case == f"S/N {thr:.0f}"]
+    g = sens[sens.case == f"empirical S/N {thr:.1f}"]
     for R in RADII:
         ax[1].plot(g.P, g[f"neff_{R:g}"], label=f"R < {R:g} R$_\\oplus$")
     ax[1].set_xscale("log")

@@ -8,12 +8,14 @@ normalised flux (before any cleaning):
 - host mass and radius as in per_lc.csv, circular orbit, quadratic limb darkening
   u = (0.6, 0.2) (late M in the Kepler band), 29.4-min integration;
 - the depth is diluted by the light-curve's dilution factor.
-Each injected light curve goes through clean() and the BLS of k2_young_bd.py. Recovered: BLS
-period within 1 % of P, P/2 or 2P, a transit of the best solution within one duration of an
-injected transit, and BLS S/N above the threshold (99th percentile of the inverted-light-curve
-S/N of the data run). The predicted S/N of each trial is computed exactly as R_min in
+Each injected light curve goes through clean() and the iterated BLS of k2_young_bd.py in the
+period range that holds P (1-40 d or 0.2-1 d). Recovered: in any pass, a BLS period within 1 %
+of P, P/2 or 2P, a transit of that solution within one duration of an injected transit, and its
+S/N above the threshold of that range (99th percentile of the inverted-light-curve S/N of the
+data run, best of its passes). The predicted S/N of each trial is computed exactly as R_min in
 k2_young_bd.py, so the result is the recovery fraction against predicted S/N (the calibration of
-the analytic S/N 9 step), and the completeness on the (P, R_p) grid.
+the analytic S/N 9 step; from P >= 1 d, the range of the limits), and the completeness on the
+(P, R_p) grid.
 Writes <out>/injections.csv, <out>/injection_calibration.csv, <out>/injection_recovery.png and
 <out>/limits.csv (N_eff with the calibrated recovery and 90 % upper limits, all regions and each
 region separately), and prints them.
@@ -62,7 +64,7 @@ def predicted_snr(row, P, rp_re, b):
 
 
 def run_lc(args):
-    row, n, seed, source, thr = args
+    row, n, seed, source, thrs = args
     rng = np.random.default_rng(seed)
     t, f, _, _ = k.load(row["epic"], row["campaign"], source)
     fin = np.isfinite(f)
@@ -78,19 +80,30 @@ def run_lc(args):
         g = f * (1 - row["dil_eff"] * (1 - model))
         r, _, _ = k.clean(t, g)
         sig = np.array([row[f"sig{h:g}h_ppm"] for h in k.DUR_H]) * 1e-6
-        res = k.bls(t, r, sig)
-        Pr, t0r, durr = res["bls_p"], res["bls_t0"], res["bls_dur_h"] / 24
-        per_ok = any(abs(Pr / x - 1) < 0.01 for x in (P, P / 2, 2 * P))
-        dt = ((t0r - t0 + P / 2) % P) - P / 2
-        ep_ok = abs(dt) < max(durr, 1 / 24)
+        # the passes of the search; found if any pass matches above the threshold
+        best, n_pass, found = None, 0, False
+        ps = dict(p=np.nan, t0=np.nan, dur_h=np.nan, depth=np.nan, ntr=0, snr=0.0)
+        pre = "" if P >= k.BLS_RANGES[""][0] else "s"
+        thr = thrs[pre]
+        for ps in k.bls_passes(t, r, sig, prange=k.BLS_RANGES[pre]):
+            n_pass += 1
+            per_ok = any(abs(ps["p"] / x - 1) < 0.01 for x in (P, P / 2, 2 * P))
+            dt = ((ps["t0"] - t0 + P / 2) % P) - P / 2
+            ep_ok = abs(dt) < max(ps["dur_h"] / 24, 1 / 24)
+            if per_ok and ep_ok and (best is None or ps["snr"] > best[0]["snr"]):
+                best = (ps, per_ok, ep_ok, n_pass)
+            if per_ok and ep_ok and ps["snr"] > thr:
+                found = True
+                break
+        res, per_ok, ep_ok, n_pass = best if best else (ps, False, False, n_pass)
+        Pr = res["p"]
         snr_pred, N, T14 = predicted_snr(row, P, rp, b)
         n_in = int(np.sum(np.isfinite(r) & (np.abs(((t - t0 + P / 2) % P) - P / 2) < T14 / 48)
                           ) > 0)
         out.append(dict(epic=row["epic"], campaign=row["campaign"], region=row["region"],
                         P=P, rp=rp, b=b, t14_h=T14, n_exp=N, snr_pred=snr_pred,
-                        bls_p=Pr, bls_snr=res["bls_snr"], per_ok=per_ok, ep_ok=ep_ok,
-                        any_in_transit_data=bool(n_in),
-                        found=bool(per_ok and ep_ok and res["bls_snr"] > thr)))
+                        bls_p=Pr, bls_snr=res["snr"], per_ok=per_ok, ep_ok=ep_ok,
+                        bls_pass=n_pass, any_in_transit_data=bool(n_in), found=found))
     return out
 
 
@@ -106,9 +119,11 @@ def main():
     d = pd.read_csv(out / "per_lc.csv", dtype={"epic": str})
     u = d[d.usable].copy()
     u["dil_eff"] = u.dilution.fillna(1.0)
-    thr = float(np.percentile(u.inv_snr, 99))
-    print(f"{len(u)} light curves, {args.per_lc} planets each; threshold S/N {thr:.1f}")
-    jobs = [(row, args.per_lc, 1000 + i, args.source, thr)
+    thrs = {pre: float(np.percentile(u[f"{pre}inv_snr"], 99)) for pre in k.BLS_RANGES}
+    thr = thrs[""]
+    print(f"{len(u)} light curves, {args.per_lc} planets each; threshold S/N {thr:.1f} "
+          f"(1-40 d), {thrs['s']:.1f} (0.2-1 d)")
+    jobs = [(row, args.per_lc, 1000 + i, args.source, thrs)
             for i, row in enumerate(u.to_dict("records"))]
     rows = []
     with ProcessPoolExecutor(args.workers) as ex:
@@ -117,8 +132,8 @@ def main():
     inj = pd.DataFrame(rows)
     inj.to_csv(out / "injections.csv", index=False)
 
-    # recovery against predicted S/N (planets with >= 2 expected transits)
-    m = inj[inj.n_exp >= 2]
+    # recovery against predicted S/N (planets with >= 2 expected transits, P >= 1 d)
+    m = inj[(inj.n_exp >= 2) & (inj.P >= k.BLS_RANGES[""][0])]
     bins = np.array([0, 3, 6, 9, 12, 15, 18, 21, 25, 30, 40, 60, 100, 1e9])
     cal = []
     for lo, hi in zip(bins[:-1], bins[1:]):
@@ -127,11 +142,16 @@ def main():
             cal.append((lo, hi, len(s), s.found.mean()))
     cal = pd.DataFrame(cal, columns=["snr_lo", "snr_hi", "n", "recovered"])
     cal.to_csv(out / "injection_calibration.csv", index=False)
-    print("recovery against predicted S/N (>= 2 transits expected):")
+    print("recovery against predicted S/N (>= 2 transits expected, P >= 1 d):")
     print(cal.round(3).to_string(index=False))
     x = np.array([0.5 * (a + min(b, 200)) for a, b in zip(cal.snr_lo, cal.snr_hi)])
     half = np.interp(0.5, np.maximum.accumulate(cal.recovered.to_numpy()), x)
     print(f"50 % recovery at predicted S/N ~ {half:.1f}")
+    sh = inj[(inj.n_exp >= 2) & (inj.P < k.BLS_RANGES[""][0])]
+    for lo, hi in [(0, 20), (20, 40), (40, 100), (100, 1e9)]:
+        g = sh[(sh.snr_pred >= lo) & (sh.snr_pred < hi)]
+        print(f"  P < 1 d, predicted S/N {lo:g}-{hi:g}: {len(g)} injected, "
+              f"recovered {g.found.mean():.2f}")
 
     # completeness grid
     pe, re_ = np.geomspace(0.3, 20, 7), np.geomspace(1.5, 15, 7)
@@ -151,7 +171,8 @@ def main():
                            color="w" if grid[i, j] < 0.6 else "k")
     ax[0].set_xscale("log"); ax[0].set_yscale("log")
     ax[0].set_xlabel("period (d)"); ax[0].set_ylabel("planet radius (R$_\\oplus$)")
-    ax[0].set_title(f"completeness ({args.source}, {len(inj)} injections, S/N > {thr:.1f})",
+    ax[0].set_title(f"completeness ({args.source}, {len(inj)} injections, S/N > {thr:.1f}; "
+                    f"{thrs['s']:.1f} at P < 1 d)",
                     fontsize=10)
     fig.colorbar(im, ax=ax[0])
     ax[1].plot(x, cal.recovered, "o-")

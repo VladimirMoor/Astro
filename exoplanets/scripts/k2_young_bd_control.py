@@ -8,8 +8,9 @@ Three versions of each light curve:
 - PDCSAP with SAP_QUALITY = 0;
 - EVEREST with its QUALITY = 0 ("strict", what EVEREST recommends);
 - EVEREST with QUALITY = 0 except EVEREST's own outlier bit (the search's choice).
-For each: the BLS period, depth and S/N, and the fraction of in-eclipse cadences (BLS solution
-of the PDCSAP run, or the literature period) that survive the cadence mask and the cleaning.
+For each: the period, depth and S/N of every pass of the iterated BLS (1-40 d, as in the search),
+and the fraction of in-eclipse cadences (first pass that matches a literature period) that
+survive the cadence mask and the cleaning.
 """
 import sys
 from pathlib import Path
@@ -44,8 +45,11 @@ def run(epic, c, source, strict=False):
     r, prot, _ = k.clean(t, f)
     nz = k.noise(r)[1]
     sig = np.array([x[0] for x in nz])
-    res = k.bls(t, r, sig)
-    return t, f, r, res
+    return t, f, r, list(k.bls_passes(t, r, sig))
+
+
+def matches(P, p_lit):
+    return any(abs(P / (p * m) - 1) < 0.01 for p in p_lit for m in (0.5, 1, 2))
 
 
 def main():
@@ -54,23 +58,27 @@ def main():
             if not k.lc_path(epic, c, s).exists():
                 k.download(epic, c, s)
         print(f"\nEPIC {epic} C{c}: {name}, P = {', '.join(map(str, p_lit))} d")
-        ref = None
-        for label, s, strict in [("PDCSAP", "pdcsap", False), ("EVEREST strict", "everest", True),
-                                 ("EVEREST, outlier bit ignored", "everest", False)]:
-            t, f, r, res = run(epic, c, s, strict)
-            if ref is None:  # eclipse ephemeris from the PDCSAP run
-                ref = (res["bls_p"], res["bls_t0"], res["bls_dur_h"] / 24)
-            P, t0, dur = ref
-            ph = np.abs(((t - t0 + P / 2) % P) - P / 2)
-            ine = ph < dur / 2
-            n_in = int(ine.sum())
-            match = any(abs(res["bls_p"] / (p * m) - 1) < 0.01 for p in p_lit
-                        for m in (0.5, 1, 2))
-            print(f"  {label:30s} BLS P {res['bls_p']:.4f} d ({'matches' if match else 'NO match'})"
-                  f"  depth {res['bls_depth']:.4f}  "
-                  f"S/N {res['bls_snr']:.1f}  N_tr {res['bls_ntr']}; in-eclipse cadences kept "
-                  f"after mask: {int(np.isfinite(f[ine]).sum())}/{n_in}, after cleaning: "
-                  f"{int(np.isfinite(r[ine]).sum())}/{n_in}")
+        runs = [(label, *run(epic, c, s, strict)) for label, s, strict in
+                [("PDCSAP", "pdcsap", False), ("EVEREST strict", "everest", True),
+                 ("EVEREST, outlier bit ignored", "everest", False)]]
+        # eclipse/transit ephemeris: the first pass at a literature period (else at P/2 or 2P),
+        # in the order of the runs
+        cands = [ps for _, _, _, _, passes in runs for ps in passes if matches(ps["p"], p_lit)]
+        cands.sort(key=lambda ps: not any(abs(ps["p"] / p - 1) < 0.01 for p in p_lit))
+        ref = (cands[0]["p"], cands[0]["t0"], cands[0]["dur_h"] / 24) if cands else None
+        for label, t, f, r, passes in runs:
+            print(f"  {label}:")
+            for i, ps in enumerate(passes, 1):
+                print(f"    pass {i}: BLS P {ps['p']:.4f} d "
+                      f"({'matches' if matches(ps['p'], p_lit) else 'no match'})  depth "
+                      f"{ps['depth']:.4f}  S/N {ps['snr']:.1f}  N_tr {ps['ntr']}")
+            if ref is not None:
+                P, t0, dur = ref
+                ine = np.abs(((t - t0 + P / 2) % P) - P / 2) < dur / 2
+                n_in = int(ine.sum())
+                print(f"    in-eclipse cadences kept after mask: "
+                      f"{int(np.isfinite(f[ine]).sum())}/{n_in}, after cleaning: "
+                      f"{int(np.isfinite(r[ine]).sum())}/{n_in}")
 
 
 if __name__ == "__main__":

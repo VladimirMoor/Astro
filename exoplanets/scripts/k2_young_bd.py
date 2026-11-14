@@ -370,23 +370,79 @@ def rmin(row, sig, rec, covered_d):
 
 
 # ---------------------------------------------------------------- BLS
-def bls(t, r, sig):
-    """Best box signal; the same search on the inverted light curve (bumps) gives the scale
-    of false alarms from the noise of this light curve."""
-    m = np.isfinite(r)
-    periods = np.exp(np.linspace(np.log(0.2), np.log(20), 30000))
-    out = {}
-    for sign, tag in [(1, "bls"), (-1, "inv")]:
-        b = BoxLeastSquares(t[m], sign * r[m])
-        res = b.power(periods, DUR_H / 24, objective="snr")
+# two period ranges searched separately, each with its own false-alarm threshold: at P < 1 d
+# residual spot modulation of fast rotators gives box signals of both signs far above the noise
+# of the 1-40 d range, where the limits are computed. Prefix of the output columns: "" for
+# 1-40 d (bls*, inv*), "s" for 0.2-1 d (sbls*, sinv*).
+BLS_RANGES = {"": (1.0, 40.0), "s": (0.2, 1.0)}
+BLS_NP_PER_E = 6600  # log-period grid points per e-fold
+BLS_NITER = 3  # passes; each masks the previous best signal
+EDGE_D = 0.5  # d trimmed at both ends of the light curve (ramps and end-of-campaign steps)
+Q_MAX = 0.2  # largest duration / period searched: a central transit across these hosts lasts
+# ~0.2 P at P = 0.2 d and less at longer P; longer boxes only fit residual spot or systematics
+# sinusoids
+MASK_MAX = 0.1  # stop the passes if masking a signal would remove more of the remaining data:
+# the comb left behind gives spurious signals at nearly the same period
+
+
+def _bls_best(tm, xm, periods):
+    """Best (P, t0, dur, depth) of an astropy BLS with S/N objective, each duration searched
+    only at periods >= dur / Q_MAX."""
+    model, best = BoxLeastSquares(tm, xm), None
+    for d in DUR_H / 24:
+        pp = periods[periods >= d / Q_MAX]
+        if len(pp) == 0:
+            continue
+        res = model.power(pp, d, objective="snr")
         j = np.argmax(res.power)
-        P, t0, dur, dep = res.period[j], res.transit_time[j], res.duration[j], res.depth[j]
+        if best is None or res.power[j] > best[0]:
+            best = (res.power[j], res.period[j], res.transit_time[j], d, res.depth[j])
+    return best[1:]
+
+
+def bls_passes(t, r, sig, sign=1, n_iter=BLS_NITER, prange=BLS_RANGES[""]):
+    """Iterated box least squares: yields the best signal of each pass (dict with p, t0, dur_h,
+    depth, ntr, snr), masking +-1 duration around its transits before the next pass. The
+    first and last EDGE_D days are not searched. Periods in prange, durations up to Q_MAX * P; a
+    signal must have >= 1 transit with data (N = 1 is a single event); the passes stop when a
+    mask would remove more than MASK_MAX of the data. S/N = depth / sigma_box(dur) * sqrt(N)."""
+    x = np.where(np.isfinite(r), sign * r, np.nan)
+    fin = t[np.isfinite(x)]
+    if len(fin) == 0:
+        return
+    x[(t < fin.min() + EDGE_D) | (t > fin.max() - EDGE_D)] = np.nan
+    lo, hi = prange
+    periods = np.exp(np.linspace(np.log(lo), np.log(hi), int(BLS_NP_PER_E * np.log(hi / lo))))
+    for _ in range(n_iter):
+        m = np.isfinite(x)
+        if m.sum() < 200:
+            return
+        P, t0, dur, dep = _bls_best(t[m], x[m], periods)
         ph = np.abs(((t[m] - t0 + P / 2) % P) - P / 2)
         n_tr = len(np.unique(np.round((t[m][ph < dur / 2] - t0) / P)))
-        s = np.exp(np.interp(np.log(dur * 24), np.log(DUR_H), np.log(sig)))
-        snr = dep / s * np.sqrt(max(n_tr, 1))
-        out.update({f"{tag}_p": P, f"{tag}_t0": t0, f"{tag}_dur_h": dur * 24,
-                    f"{tag}_depth": dep, f"{tag}_ntr": n_tr, f"{tag}_snr": snr})
+        s_ = np.exp(np.interp(np.log(dur * 24), np.log(DUR_H), np.log(sig)))
+        yield dict(p=P, t0=t0, dur_h=dur * 24, depth=dep, ntr=n_tr,
+                   snr=dep / s_ * np.sqrt(max(n_tr, 1)))
+        cut = np.abs(((t - t0 + P / 2) % P) - P / 2) < dur
+        if (cut & m).sum() > MASK_MAX * m.sum():
+            return
+        x[cut] = np.nan
+
+
+def bls(t, r, sig, n_iter=BLS_NITER):
+    """Iterated BLS in each period range on the light curve ({pre}bls{i}_*, i = 1..n_iter) and
+    on its inverted copy (bumps; the scale of false alarms from this light curve's own noise).
+    {pre}bls_* and {pre}inv_* are the pass with the highest S/N."""
+    out = {}
+    for pre, prange in BLS_RANGES.items():
+        for sign, tag in [(1, pre + "bls"), (-1, pre + "inv")]:
+            passes = list(bls_passes(t, r, sig, sign, n_iter, prange))
+            for i, ps in enumerate(passes, 1):
+                if sign > 0:
+                    out.update({f"{tag}{i}_{k_}": v for k_, v in ps.items()})
+            best = max(passes, key=lambda x: x["snr"]) if passes else \
+                dict(p=np.nan, t0=np.nan, dur_h=np.nan, depth=np.nan, ntr=0, snr=0.0)
+            out.update({f"{tag}_{k_}": v for k_, v in best.items()})
     return out
 
 
