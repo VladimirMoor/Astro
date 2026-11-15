@@ -111,6 +111,9 @@ def main():
         stars[f"dip_{col}_P"] = 20 + md.k
         stars[f"dip_{col}_d"] = md.d
         stars[f"dip_{col}_m"] = md.m
+        stars[f"bump_{col}_P"] = 20 + mb.k
+        stars[f"bump_{col}_d"] = mb.d
+        stars[f"bump_{col}_m"] = mb.m
     stars = stars.join(scale[["c", "s"]])
     stars["n_ok7"] = pd.Series({r["kic"]: r["n_ok7"] for r in recs})
     stars.sort_values("dip_zz", ascending=False).to_csv(out / "stars.csv")

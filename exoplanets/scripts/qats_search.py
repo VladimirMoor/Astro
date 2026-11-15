@@ -48,9 +48,10 @@ def inject(time, flux, P, depth_ppm, b, amp, pttv, t0, rho=1.0):
     return flux, tn, dur * 24
 
 
-def run_star(kic, rho=1.0, eb=False, injection=None, periods=None, frac=FRAC, detail=True, method="smooth",
-             wmax=1.0, eps_dur=1 / 3, pmin=20.0, pmax=300.0, focus=None):
-    from ttv import qats
+def star_prep(kic, rho=1.0, eb=False, injection=None):
+    """Signed matched-filter S/N series of a star on a uniform grid (ttv.qats.prepare), with the
+    common-mode intervals and the surroundings of step / outlier events blanked; also the events
+    and, for an injection, the true transit times."""
     from ttv.eclipses import eclipse_mask_from_data, villanova_ephemeris
     from ttv.lightcurve import flatten, load_kepler
     from ttv.qats import blank, prepare
@@ -83,7 +84,13 @@ def run_star(kic, rho=1.0, eb=False, injection=None, periods=None, frac=FRAC, de
             t = e.tc if np.isfinite(e.tc) else e.t0_coarse
             w = max(1.0, 3 * e.duration_h / 24)
             intervals.append((t - w, t + w))
-    prep = blank(prepare(series), intervals)
+    return blank(prepare(series), intervals), events, truth
+
+
+def run_star(kic, rho=1.0, eb=False, injection=None, periods=None, frac=FRAC, detail=True, method="smooth",
+             wmax=1.0, eps_dur=1 / 3, pmin=20.0, pmax=300.0, focus=None):
+    from ttv import qats
+    prep, events, truth = star_prep(kic, rho, eb, injection)
     if method == "smooth":
         prep = qats.thin(prep, 2)
         periods = qats.smooth_period_grid(pmin, pmax, frac, wmax) if periods is None else periods

@@ -67,3 +67,7 @@ results/single_events/*/*/
 results/single_events/eb_detached_noveto/
 results/single_events/*/chains_vetted.csv
 !results/single_events/eb_detached/KIC11495766/
+
+# QATS: per-star search output is 200 MB (regenerate with scripts/qats_search.py)
+results/qats/*/summary.jsonl
+results/qats_*.log
