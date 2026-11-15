@@ -9,9 +9,12 @@ For each light curve:
 2. Flares are masked first (0.05 d before to 0.3 d after the peak): a running median dragged up
    by a flare leaves false dips next to it. Variability: young brown dwarfs rotate in 0.2-5 d
    with spot amplitudes of up to several %. If the Lomb-Scargle peak (0.05-15 d) has power
-   > 0.05, a 3-harmonic Fourier series (low points clipped) is divided out in chunks of ~10 d (spots evolve); then
-   a running median of 0.5 d is divided out. Remaining positive outliers (> 4 sigma) and
-   isolated low points (> 5 sigma, no neighbour below 2 sigma) are removed.
+   > 0.05, a 3-harmonic Fourier series (low points clipped) is divided out, fitted in
+   overlapping chunks (spots evolve) blended with triangular weights; up to three periods in
+   turn (binary companions, differential rotation). Then a running median of 0.51 d is
+   divided out; where its window is one-sided (gaps, masked flares) a robust local line
+   replaces it. Remaining positive outliers (> 4 sigma) and isolated low points (> 5 sigma,
+   no neighbour below 2 sigma) are removed.
    Dilution: the aperture brightness (median SAP flux, Kp = 12 at 1.74e5 e-/s) is compared
    with the brown dwarf's expected Kp (Gaia G + 0.23, or J + (Kp - J)(SpT)); when the aperture
    is > 0.5 mag brighter, a neighbour dominates and the noise is divided by the brown dwarf's
@@ -30,8 +33,9 @@ For each light curve:
    (0.9 for limb darkening and ingress/egress); detected at S/N >= 9 with N >= 2 (the 50 % point
    of the stage-7 injections), single transit at S/N >= 10. Gives the smallest detectable
    radius as a function of P, and the transit probability R*/a.
-7. Box least squares on the cleaned light curve (0.2-20 d): best period, depth, S/N; the same
-   on the inverted light curve (bumps) for the false-alarm scale.
+7. Iterated box least squares on the cleaned light curve in two period ranges (1-40 and
+   0.2-1 d): period, depth, S/N of each pass; the same on the inverted light curve (bumps) for
+   the false-alarm scale of each range.
 Writes <out>/per_lc.csv (with R_min against P per light curve) and plots of the best BLS
 signals; scripts/k2_young_bd_summary.py does the vetting and the sample statistics.
 """
@@ -56,6 +60,12 @@ LC_DIR = ROOT / "data" / "young_bd" / "lc"
 CAD = 0.0204340  # d, K2 long cadence
 DUR_H = np.array([1.0, 2.0, 3.0, 4.5])
 DUR_N = np.round(DUR_H / 24 / CAD).astype(int)  # 2, 4, 6, 9 cadences
+# Tried and dropped: boxes of 6.5 and 9 h on a 1.25-d running median (central transits of Tau
+# and Oph hosts last 5-9 h at P > 5 d), and limiting each duration to what a transit across
+# the host can last. Both raised the false-alarm threshold of the inverted search (EVEREST,
+# 1-40 d: 9.8 instead of 8.7 with the limit; 14.7 instead of 10.8 with the long boxes, in a
+# test with the limit on), through spot residuals and the variability of two disk objects, and
+# gained no sensitivity: a 4.5-h box measures the full depth of a longer transit.
 AGE_MYR = {"USco": 10.0, "Oph": 1.0, "Tau": 2.0}
 P_GRID = np.round(np.geomspace(0.3, 30, 21), 3)
 R_EARTH_RSUN = 0.009168
@@ -64,6 +74,7 @@ SNR_PERIODIC, SNR_SINGLE = 9.0, 10.0
 KP_ZERO, FLUX_ZERO = 12.0, 1.74e5  # Kp = 12 gives 1.74e5 e-/s (Kepler Instrument Handbook)
 MAX_SEP, MAX_SCATTER = 1.0, 0.1  # arcsec; per-cadence scatter above 10 %: unusable
 NHARM = 3  # harmonics of the spot-modulation model
+NPER = 3  # rotation periods prewhitened in turn
 # Teff of young late-M (Luhman et al. 2003) and early L dwarfs (approximate)
 SPT_TEFF = np.array([[6, 2990], [6.5, 2935], [7, 2880], [7.5, 2795], [8, 2710], [8.5, 2555],
                      [9, 2400], [9.5, 2300], [10, 2200], [11, 2100], [12, 2000], [13, 1900],
@@ -168,22 +179,48 @@ def dilution(row, kp_meas):
 
 # ---------------------------------------------------------------- cleaning
 def rotation_model(t, f):
-    """Phase-curve model of spot modulation (ones if none); also returns period and power."""
+    """Model of spot modulation (ones if none): up to NPER periods, each found by Lomb-Scargle
+    (0.05-15 d, power >= 0.05) on the light curve divided by the model of the earlier ones and
+    fitted in turn (prewhitening: binary companions and differential rotation leave coherent
+    modulation at a second period that box searches pick up in both signs). Also returns the
+    first period and its power."""
     m = np.isfinite(f)
     if m.sum() < 300:
         return np.ones_like(f), np.nan, 0.0
     freq = np.linspace(1 / 15, 1 / 0.05, 20000)
-    pw = LombScargle(t[m], f[m]).power(freq)
-    j = np.argmax(pw)
-    P, power = 1 / freq[j], pw[j]
-    model = np.ones_like(f)
-    if power < 0.05:
-        return model, P, power
+    model, first, fitted = np.ones_like(f), None, []
+    for _ in range(NPER):
+        g = f / model
+        # periodogram without gross outliers (> 10 robust sigma), which flatten it
+        x = g[m] - np.median(g[m])
+        ok = np.abs(x) < 10 * 1.4826 * np.median(np.abs(x))
+        pw = LombScargle(t[m][ok], g[m][ok]).power(freq)
+        j = np.argmax(pw)
+        P, power = 1 / freq[j], pw[j]
+        first = first or (P, power)
+        if power < 0.05:
+            break
+        # a harmonic of a fitted period is its non-sinusoidal shape, not a new period
+        if any(abs(P * n / q - 1) < 0.01 or abs(q * n / P - 1) < 0.01
+               for q in fitted for n in range(1, 7)):
+            break
+        model = model * _periodic_fit(t, g, m, P)
+        fitted.append(P)
+    return model, *first
+
+
+def _periodic_fit(t, f, m, P):
+    """Smooth periodic model of f at period P, slowly evolving."""
     # A smooth Fourier series (NHARM harmonics) and not a binned phase curve: a binned median
     # with ~1-h bins reproduces a transit whose period the periodogram picked up and erases it.
     # Points more than 3 sigma below the fit are dropped and the fit repeated (dips protected).
-    chunk = max(10.0, 3 * P)
-    edges = np.arange(t[0], t[-1] + chunk, chunk)
+    # Overlapping chunks: fits centred every `chunk` days, each weighted by a triangle of
+    # half-width `chunk` (in the fit and in the blend), so that the model has no steps where
+    # chunks meet (separate 10-d chunks left steps above 3 sigma in a third of the light
+    # curves, up to 20 %, which the running median turned into dips and steps). Half-width
+    # max(5 d, 1.5 P): wider triangles follow fast-evolving spots of disk objects less well.
+    chunk = max(5.0, 1.5 * P)
+    centres = np.arange(t[0], t[-1] + chunk, chunk)
 
     def design(x):
         cols = [np.ones_like(x)]
@@ -191,19 +228,29 @@ def rotation_model(t, f):
             cols += [np.sin(2 * np.pi * h * x / P), np.cos(2 * np.pi * h * x / P)]
         return np.array(cols).T
 
-    for a, b in zip(edges[:-1], edges[1:]):
-        s = (t >= a) & (t < b)
-        sm = s & m
-        if sm.sum() < 50:
-            sm = m  # too little data in the chunk: whole light curve
+    def fit(sm, wt):
         use = sm.copy()
         for _ in range(3):
-            coef, *_ = np.linalg.lstsq(design(t[use]), f[use], rcond=None)
-            res = f - design(t) @ coef
+            sw = np.sqrt(wt[use])
+            coef, *_ = np.linalg.lstsq(D[use] * sw[:, None], f[use] * sw, rcond=None)
+            res = f - D @ coef
             sd = 1.4826 * np.nanmedian(np.abs(res[sm]))
             use = sm & (res > -3 * sd)
-        model[s] = (design(t[s]) @ coef)
-    return model, P, power
+        return D @ coef
+
+    D = design(t)
+    acc, wsum = np.zeros_like(f), np.zeros_like(f)
+    for c in centres:
+        wt = np.clip(1 - np.abs(t - c) / chunk, 0, None)
+        sm = (wt > 0) & m
+        if sm.sum() < 50:
+            continue
+        acc += wt * fit(sm, wt)
+        wsum += wt
+    if not (wsum > 0).any():  # too little data in every chunk: one fit to the whole curve
+        return fit(m, np.ones_like(f))
+    ok = wsum > 0
+    return np.interp(t, t[ok], acc[ok] / wsum[ok])  # cadences no chunk reaches: nearest
 
 
 def running_median(f, w):
@@ -227,11 +274,59 @@ def mask_flares(t, f):
     return g
 
 
+def local_linear(y, w, n_iter=4, c=5.0):
+    """Robust local straight-line trend: in a window of w cadences around each cadence, a line
+    fitted with Tukey biweights (c * the light curve's robust scatter of the residuals). Unlike
+    a running median it is not biased where the window is one-sided (data gaps after masked
+    flares, ends of the light curve) and the light curve has a slope there."""
+    h = w // 2
+    yp = np.concatenate([np.full(h, np.nan), y, np.full(h, np.nan)])
+    Y = np.lib.stride_tricks.sliding_window_view(yp, w)
+    X = np.arange(w) - h
+    v = np.isfinite(Y)
+    Yz = np.where(v, Y, 0.0)
+    with np.errstate(invalid="ignore", divide="ignore", all="ignore"):
+        level = np.nanmedian(np.where(v, Y, np.nan), axis=1)
+        slope = np.zeros(len(y))
+        wt = v.astype(float)  # start: ordinary least squares (flares are already masked)
+        for it in range(n_iter + 1):
+            if it:
+                res = np.where(v, Y - level[:, None] - slope[:, None] * X, np.nan)
+                s = 1.4826 * np.nanmedian(np.abs(res[:, h][np.isfinite(res[:, h])]))
+                u = res / (c * s)
+                wt = np.where(v & (np.abs(u) < 1), (1 - u ** 2) ** 2, 0.0)
+            S0, S1, S2 = wt.sum(1), (wt * X).sum(1), (wt * X ** 2).sum(1)
+            T0, T1 = (wt * Yz).sum(1), (wt * X * Yz).sum(1)
+            det = S0 * S2 - S1 ** 2
+            ok = det > 1e-9 * np.maximum(S0, 1) ** 2
+            level = np.where(ok, (S2 * T0 - S1 * T1) / det, level)
+            slope = np.where(ok, (S0 * T1 - S1 * T0) / det, 0.0)
+    level[v.sum(1) < w // 3] = np.nan
+    return level
+
+
+def trend(y, w):
+    """Running median of w cadences where the window has data on both sides (>= w/6 valid
+    cadences on each), the robust local line where it is one-sided: after a flare mask or a
+    gap the median of the data on one side is biased by the slope of the light curve and
+    leaves false dips at the edge (EPIC 205137295)."""
+    h = w // 2
+    cs = np.concatenate([[0], np.cumsum(np.isfinite(y))])
+    i = np.arange(len(y))
+    left = cs[i] - cs[np.clip(i - h, 0, None)]
+    right = cs[np.clip(i + h + 1, None, len(y))] - cs[i + 1]
+    out = running_median(y, w)
+    one = np.minimum(left, right) < h / 3
+    if one.any():
+        out[one] = local_linear(y, w)[one]
+    return out
+
+
 def clean(t, f):
     f = mask_flares(t, f)
     rot, P, power = rotation_model(t, f)
     r = f / rot
-    r = r / running_median(r, 25) - 1  # 0.51 d
+    r = r / trend(r, 25) - 1  # 0.51 d
     s = 1.4826 * np.nanmedian(np.abs(r - np.nanmedian(r)))
     r[r > 4 * s] = np.nan  # flares
     r[np.abs(r) > 0.6] = np.nan  # no transit is deeper than 60 %

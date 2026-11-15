@@ -75,7 +75,7 @@ def on_common_mode(times, c, bad, campaign_start):
         return np.zeros(len(times), bool)
     t0, bins = bad[c]
     b = np.floor((np.asarray(times) - t0) / 0.25).astype(int)
-    near = np.array([any(abs(bb - x) <= 1 for x in bins) for bb in b])
+    near = np.array([any(abs(bb - x) <= 1 for x in bins) for bb in b], dtype=bool)
     return near | (np.asarray(times) < campaign_start + 0.5)
 
 
