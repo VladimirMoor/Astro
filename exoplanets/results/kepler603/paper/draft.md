@@ -1,88 +1,109 @@
 # An unseen giant planet near the 3:1 and 2:1 resonances shapes the large transit-timing variations of Kepler-603 b and c
 
-*Draft, 10 December 2026. Authors: TBD. Prepared with Claude (AI agent). Every citation marked [verify] comes from
-a literature search that was not read in full; check it before submission.*
+*Draft v2, 10 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
+papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). The MCMC numbers in
+Sect. 4 are preliminary: the run used a wrong stellar-density prior (see Sect. 4) and must be repeated.*
 
 ## Abstract
 
 Kepler-603 (KOI-564, KIC 6786037) hosts three transiting planets: b (21.07 d), c (127.9 d) and d (6.2 d). The
 transits of b follow an arc of ~40 h peak-to-peak around the best linear ephemeris (a 2.5-d drift against the
-catalogue ephemeris by the end of the Kepler mission), among the largest transit-timing variations (TTVs) of any Kepler planet; c shows an arc
-of the same shape and phase with a ~1.5-h range. Neither pair is near a first-order resonance (P_c/P_b = 6.07,
-P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57 transit times of b and 8 of c
-with an N-body model over a grid of 1840 starting configurations and an MCMC, and filter the solutions by dynamical
-stability. The data prefer an unseen planet X with P = 62.82 ± 0.04 d and m sin i = 1.2 (1.0–1.4) M_J (for
-M* = 1.1 M☉; 1.3–1.4 M_J for M* = 1.2–1.3 M☉), near the 3:1 resonance with b and the 2:1 resonance with c; b needs
-e = 0.20 ± 0.02. A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b.
-The preferred system is formally chaotic but survives at least 5.8 Myr of direct integration with realistic masses.
-Stacking the transits at their measured times, and correcting for the 8% of Kepler-band light from the stellar
-companion at 0.085″ (Sullivan et al. 2024), gives R_b = 4.5 ± 0.4 R⊕ and R_c = 10.2 ± 0.5 R⊕ for the stellar radius
-implied by the transit of the nearly circular c (1.57 ± 0.08 R☉); the archive default for b is 2.65 R⊕. The model
-predicts a stellar reflex velocity of 57–60 m/s with a 62.8-d period and transits of c 1–2 d later than the linear
-ephemeris (±1.2 d), both testable now.
+catalogue ephemeris by the end of the Kepler mission), one of the strongest transit-timing variations (TTVs) among
+Kepler planets; c shows an arc of the same shape and phase with a ~1.5-h range. No planet pair is near a first-order
+resonance (P_c/P_b = 6.07, P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57
+transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations and an MCMC, and
+filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.04 d and
+m sin i ≈ 1.35 M_J (for M* = 1.24 M☉), near the 3:1 resonance with b and the 2:1 resonance with c, with e_b ≈ 0.2.
+A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b. The preferred
+system is formally chaotic but survives at least 5.8 Myr of direct integration. Stacking the transits at their
+measured times and correcting for the ~9% of Kepler-band light from the stellar companion at 0.085″ (Sullivan et al.
+2024) gives R_b = 4.3–4.6 R⊕ and R_c = 9.7–10.4 R⊕ (the archive default for b is 2.65 R⊕). The model predicts a
+stellar reflex velocity of ~59 m/s with a 62.8-d period and transits of c 1–2 d after the linear ephemeris (±1.2 d).
 
 ## 1. Introduction
 
-Large TTVs reveal planets that do not transit (e.g. Kepler-19 c, Ballard et al. 2011; Kepler-46 c, Nesvorný et al.
-2012 [verify]). The TTVs of Kepler-603 b are listed in the catalogues of Mazeh et al. (2013) and Holczer et al.
-(2016) [verify], and Kane et al. (2019) [verify] rated them among the strongest; the TTV of c is flagged in the NASA
-Exoplanet Archive (`ttv_flag = 1`) while b's is not (`ttv_flag = 0`). The presence of a perturber has been suggested
-(Jontof-Hutter et al. 2022 [verify]), but we found no published dynamical solution, no forecast and no radius that
-accounts for the drifting transits. Here we provide all three.
+Large TTVs can reveal planets that do not transit, as for Kepler-19 c (Ballard et al. 2011) and Kepler-46 c
+(Nesvorný et al. 2012). The TTVs of Kepler-603 are well catalogued but have not been modelled:
+
+- Mazeh et al. (2013): KOI-564.01 (b) has significant TTVs (37 transits; periodogram peak at the ~1050-d baseline
+  limit); c is not significant in their data.
+- Holczer et al. (2016): both b and c are flagged as having significant TTVs (polynomial model; b's amplitude
+  ~900 min, c's ~40 min).
+- Ofir et al. (2018): c's TTV detected at high confidence (period 1394 d, amplitude 56 min); b is not in their table.
+- Kane et al. (2019): b and c both rated 9 on 9 ("strongest TTV signals"; 134 of ~5930 KOIs); sine fits with periods
+  of 1920 d (b, 870 min) and 1454 d (c, 21 min).
+- Wu, Rice & Wang (2023): c is one of the warm Jupiters whose TTVs (1236-d period, 31-min amplitude) they attribute,
+  statistically, to a nearby planetary companion, with no system-specific analysis.
+- Jontof-Hutter, Dalba & Livingston (2022) excluded KOI-564 from TTV mass modelling because its known planets have
+  period ratios above 4 and are "likely noninteracting".
+- The NASA Exoplanet Archive (default parameters: Morton et al. 2016) sets `ttv_flag = 1` for c but 0 for b; the
+  listed masses are computed from a mass–radius relation, not measured. d was first reported by Ofir & Dreizler (2013).
+
+We found no published dynamical solution, perturber period or mass, transit forecast, or radius that accounts for the
+drifting transits (web and arXiv search; no ADS full-text search). We provide all four.
 
 ## 2. Data and transit times
 
 - Kepler long-cadence PDCSAP light curves, quarters 1–17.
-- Times of b and c: each transit fitted with a fixed template and a local quadratic baseline; transits of the other
-  planets masked. b: 34 times with secure detections plus 23 epochs taken from Holczer et al. (2016) where our
-  detection threshold was not met (57 in all); our times agree with Holczer's at the overlapping epochs. c: 8 times,
-  median error 3 min. d (210 ppm) is too shallow for individual times.
+- Times of b and c: each transit fitted with a fixed template and a local quadratic baseline, transits of the other
+  planets masked. b: 34 secure times plus 23 epochs from Holczer et al. (2016) where our detection threshold was not
+  met (57 in all); our times agree with Holczer's at overlapping epochs. c: 8 times, median error 3 min. d (210 ppm)
+  is too shallow for individual times.
 - O−C against the best linear ephemeris: b shows an arc of ~40 h range (χ² 49 000 for a line, 127 for a line plus a
   sinusoid, 30 dof); c an arc of ~1.5 h (χ² 645 → 0.9 for 4 dof) with the same super-period (best 3380 d, allowed
-  2600–7000 d) and the same phase (minimum at BKJD 950–1000).
-- Not light-travel time: a distant companion would shift both planets by the same amount; b's O−C range is 25×
-  larger than c's.
+  2600–7000 d) and phase (minimum at BKJD 950–1000).
+- Not light-travel time: a distant companion would shift both planets alike; b's O−C range is 25× c's.
 
 Figure 1: O−C of b and c (`oc_bc.png`).
 
-## 3. Transit shape and planet radii
+## 3. Star, companion and planet radii
 
-Stacking on a linear ephemeris smears b's transit: the catalogue depth (422 ppm on a linear fold) is half the true
-one. Stacked at the measured times (37 transits), b has depth 783 ± 17 ppm, R_p/R* = 0.0254 ± 0.0018, duration
-7.8 ± 0.4 h; Holczer's times give 775 ± 17 ppm, and a 0.5-d offset gives 0 ppm. For c (6 clean transits):
-R_p/R* = 0.0571 ± 0.0010, a/R* = 72.1 (69.3–73.5), b = 0.18, duration 14.6 h.
+**Host star.** CKS spectroscopy gives T_eff = 5854 ± 60 K and [Fe/H] = +0.34; isochrones give M* = 1.24 ± 0.04 M☉,
+R* = 1.52 ± 0.09 R☉ and ρ* = 0.35 (+0.06/−0.05) g cm⁻³ = 0.25 ρ☉ (Fulton & Petigura 2018); Berger et al. (2018) give
+1.60 R☉ at 1548 pc. Morton et al. (2016), used by the archive, give 1.01 R☉.
 
-**Stellar companion.** Keck/NIRC2 resolves a companion at 85 ± 5 mas, PA 236°, ΔKp = 1.84 ± 0.15 (Sullivan et al.
-2024); earlier Robo-AO, DSSI and AstraLux images (Furlan et al. 2017) reached only 0.2–0.3″. Their SED decomposition
-gives 6604 K and 1.341 R☉ for the primary, 4859 K and R₂/R₁ = 0.552 for the companion, i.e. 8.0% of the Kepler-band
-light from the companion. The companion explains the Gaia RUWE of 2.1 (DR3 and DR4). Both planets orbit the primary:
-their transit shapes imply a host density of 0.31–0.35 ρ☉, while the K-type companion would have ~1.5–2 ρ☉.
+**Stellar companion.** Keck/NIRC2 resolves a companion at 85 ± 5 mas (~130 au), PA 236°, ΔK′ = 1.84 ± 0.15
+(Sullivan et al. 2024); earlier Robo-AO, DSSI and AstraLux images reached only 0.2–0.3″ (Furlan et al. 2017). It
+explains the Gaia RUWE of 2.1 (DR3 and DR4). Sullivan et al. fit the pair with 6604 K + 4859 K; the CKS temperature
+of the composite spectrum (5854 K, ~90% from the primary) suggests a cooler primary. For a 5850-K primary and a
+4860-K companion with ΔK′ = 1.84 the companion contributes ~9 ± 2% of the Kepler-band light (Sullivan et al.'s
+correction factor implies 8%). The luminosity-based radii above include the companion's light (~18% in K, ~9% in G)
+and are therefore 4–9% too large.
 
-**Stellar radius.** The N-body solution gives c a nearly circular orbit (e = 0.011 ± 0.006), so its transit measures
-the stellar density directly: ρ* = 0.308 ± 0.021 ρ☉, hence R* = 1.57 ± 0.08 R☉ for M* = 1.2 ± 0.15 M☉, consistent with
-Gaia DR2-based radii (1.55–1.60 R☉; Fulton & Petigura 2018, Berger et al. 2018) but not with the 1.34 R☉ of the SED
-decomposition, which would imply ~0.5 ρ☉. A spectroscopic temperature would settle this.
+**Which star.** Both planets orbit the primary: their transit shapes imply ρ ≈ 0.3 ρ☉, while a K-type companion would
+have ~1.5–2 ρ☉ (if b orbited the companion, its radius would be 7.5 R⊕).
 
-| | R* (R☉) | R_b (R⊕) | R_c (R⊕) |
-|---|---|---|---|
-| This work, R* from the density of c | 1.57 ± 0.08 | 4.5 ± 0.4 | 10.2 ± 0.5 |
-| This work, R* of the primary from Sullivan et al. (2024) | 1.34 ± 0.04 | 3.9 ± 0.3 | 8.7 ± 0.3 |
-| NASA Exoplanet Archive default | 1.01 | 2.65 | — |
+**Stellar density from c.** The N-body solution gives c a nearly circular orbit (e = 0.011 ± 0.006), so its transit
+measures ρ* directly. Stacked at the measured times (6 clean transits): R_p/R* = 0.0571 ± 0.0010, a/R* = 72.1
+(69.3–73.5), b = 0.18, duration 14.6 h, ρ* = 0.308 ± 0.021 ρ☉, i.e. R* = 1.59 ± 0.04 R☉ for M* = 1.24 M☉. The
+isochrone density corrected for the companion's light (~0.29–0.31 ρ☉) agrees.
 
-Both rows include the companion's dilution. The archive mass of b (7.5 M⊕) comes from a mass–radius relation for
-2.65 R⊕ and should not be used.
+**Planet b.** Stacking on a linear ephemeris smears the transit (422 ppm). At the measured times (37 transits):
+783 ± 17 ppm, R_p/R* = 0.0254 ± 0.0018, 7.8 ± 0.4 h; Holczer's times give 775 ± 17 ppm (their own depth: 819 ppm),
+and a 0.5-d offset gives 0 ppm.
+
+| | R* (R☉) | R_b (R⊕) | R_c (R⊕) | R_d (R⊕) |
+|---|---|---|---|---|
+| This work, R* from the density of c | 1.59 ± 0.04 | 4.6 ± 0.4 | 10.4 ± 0.3 | — |
+| This work, luminosity radius corrected for the companion | ~1.49 | 4.3 ± 0.4 | 9.7 ± 0.4 | — |
+| Fulton & Petigura (2018), no dilution correction | 1.52 | 4.0 ± 0.3 | 9.9 ± 0.7 | 2.1 ± 0.2 |
+| NASA Exoplanet Archive default (Morton et al. 2016) | 1.01 | 2.65 | 6.5 | 1.32 |
+
+Both "this work" rows include the dilution correction. The archive masses (b 7.5, c 34.5, d 2.3 M⊕) come from a
+mass–radius relation and should not be used.
 
 ## 4. Dynamical model
 
 **Setup.** Star plus b, c and an unseen X, coplanar and edge-on (the fit changes little up to ~30° of mutual
-inclination of X, and ~2° suffices for X not to transit); d is neglected. Transit times from TTVFast (Deck et al.
-2014); 15 free parameters (period, reference transit time, √e cos ω, √e sin ω and mass of each planet). Mass priors:
-b 1–60 M⊕, c 10–300 M⊕.
+inclination of X; ~2° suffices for X not to transit); d is neglected. Transit times from TTVFast (Deck et al. 2014);
+15 free parameters (period, reference transit time, √e cos ω, √e sin ω and mass of each planet). Mass priors: b
+1–60 M⊕, c 10–300 M⊕. Fits used M* = 1.1 M☉; TTVs constrain m/M*, so masses scale with M* (×1.13 for 1.24 M☉).
 
 **Grid.** 230 starting periods of X from 8 to 110 d × 4 phases × 2 masses = 1840 least-squares fits, each checked with
-MEGNO over 10⁵ orbits of b (REBOUND/WHFast). Only 12% of all fits are stable.
+MEGNO over 10⁵ orbits of b (REBOUND, Rein & Liu 2012; WHFast, Rein & Tamayo 2015; MEGNO, Cincotta & Simó 2000). Only
+12% of all fits are stable.
 
-| Solution | χ² (65 times) | MEGNO |
+| Solution (M* = 1.1 M☉) | χ² (65 times) | MEGNO |
 |---|---|---|
 | b and c only | 86 600 | — |
 | **X at 62.85 d, 1.07 M_J, e = 0.015** | **151.6** | 2.0 |
@@ -90,13 +111,18 @@ MEGNO over 10⁵ orbits of b (REBOUND/WHFast). Only 12% of all fits are stable.
 | X near 42 d (2:1 with b) | 194–212 | ≥ 2.2 or unstable |
 | other periods 8–110 d | ≥ 200 | mostly unstable |
 
-**MCMC** (emcee; 64 walkers, 122 000 steps, first half discarded; a free scaling f of the timing errors; a prior
-tying the circular-orbit density from b's transit to the stellar density):
+**MCMC (preliminary).** emcee (Foreman-Mackey et al. 2013); 64 walkers, 122 000 steps, first half discarded; a free
+scaling f of the timing errors; a prior linking the circular-orbit density from b's transit (0.353 ρ☉) to the stellar
+density through ((1 + e sin ω)/√(1 − e²))³. **That prior was set to 1.0 ± 0.22 by mistake** (the isochrone density of
+Fulton & Petigura, 0.35, is in g cm⁻³, i.e. 0.25 ρ☉); the right value is ~1.2–1.4 (0.30 ρ☉ from c, 0.25 from the
+isochrones). The MCMC wanted e_b = 0.196 and ω ≈ 32°, which gives 1.44, so the prior pulled against the data; the
+"tension" between e_b and b's transit duration in our earlier analysis is this error. The run must be repeated; the
+numbers below are indicative.
 
-| Parameter | Median (68%) | Stable subset (71 of 400) |
+| Parameter (M* = 1.1 M☉) | Median (68%) | Stable subset (71 of 400) |
 |---|---|---|
 | P_X | 62.82 ± 0.04 d | 62.80 ± 0.04 |
-| m_X sin i (M* = 1.1 M☉) | 1.20 (0.97–1.41) M_J | 1.13 (0.97–1.39) |
+| m_X sin i | 1.20 (0.97–1.41) M_J | 1.13 (0.97–1.39) |
 | e_X | 0.013 ± 0.003 | 0.012 |
 | e_b, ω_b | 0.196 ± 0.017, ~32° | 0.195 |
 | e_c | 0.011 ± 0.006 | — |
@@ -105,28 +131,22 @@ tying the circular-orbit density from b's transit to the stellar density):
 | f | 1.68 (1.52–1.87) | — |
 | K from X | 57 (48–66) m/s | 54 (46–67) |
 
-The autocorrelation time (~6700 steps) keeps growing, so the chain is not formally converged (~9τ in the kept half,
-~580 independent samples); the intervals are indicative. The timing errors are underestimated by ~1.7× (red noise,
-spots, or the neglected d).
+For M* = 1.24 M☉: m_X ≈ 1.35 M_J and K ≈ 59 m/s (K ∝ M*^{1/3}). The autocorrelation time (~6700 steps) keeps growing,
+so the chain is not formally converged (~580 independent samples). The timing errors are underestimated by ~1.7×
+(red noise, spots, or the neglected d).
 
-TTVs constrain m_X/M*, so m_X scales with the stellar mass: 1.3–1.4 M_J for M* = 1.2–1.3 M☉, and K ∝ M*^{1/3} gives
-59–60 m/s.
-
-**Tension.** With e_b = 0.20 and ω ≈ 32°, the circular-orbit density from b's transit should be ~1.44× the true
-density (~0.44 ρ☉ for 0.31 from c); it is 0.35 ρ☉ (a/R* = 22.7), a ~1.5–2σ difference.
-
-**Stability.** 18% of 400 posterior samples are regular (MEGNO < 2.1 over ~6000 yr); the regular fraction falls from
-33% for m_b = 1–5 M⊕ to 5% for 20–60 M⊕. Direct integrations of the best solution (stopped at a b–X approach
-closer than 3 mutual Hill radii or an ejection) survive 0.58 Myr for m_b = 3 and 8 M⊕ and 5.8 Myr for 15 and 25 M⊕;
-semi-major axes vary by 2–4%, eccentricities wander up to 0.3 (b), 0.08 (X), 0.09 (c). The system is chaotic but
-long-lived; Gyr stability is not demonstrated.
+**Stability.** 18% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction falls from 33%
+for m_b = 1–5 M⊕ to 5% for 20–60 M⊕. Direct integrations of the best solution (stopped at a b–X approach closer than
+3 mutual Hill radii or an ejection) survive 0.58 Myr for m_b = 3 and 8 M⊕ and 5.8 Myr for 15 and 25 M⊕; semi-major
+axes vary by 2–4%, eccentricities wander up to 0.3 (b), 0.08 (X), 0.09 (c). The system is chaotic but long-lived;
+Gyr stability is not demonstrated.
 
 ## 5. Predictions
 
-1. **Radial velocities:** K = 57–60 m/s with P = 62.8 d (the 31.7-d alternative gives ~5 m/s). At V ≈ 15 this is
-   within reach of HARPS-N, HIRES or similar in one season. The companion contributes ~8% of the optical light and
-   slightly lowers the measured K.
-2. **Transits of c** (BKJD = BJD_TDB − 2454833; MCMC median and 68% range, all samples):
+1. **Radial velocities:** K ≈ 59 m/s (48–66 for M* = 1.1) with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
+   V ≈ 15 this is within reach of HARPS-N or HIRES in one season. The companion (~9% of the optical light) slightly
+   lowers the measured K.
+2. **Transits of c** (BKJD = BJD_TDB − 2454833; preliminary MCMC median and 68% range):
 
 | Date (≈) | Linear ephemeris | N-body |
 |---|---|---|
@@ -135,16 +155,16 @@ long-lived; Gyr stability is not demonstrated.
 | 2027-11-22 | 6897.78 | 6898.77 (6897.39–6900.01) |
 | 2028-03-29 | 7025.69 | 7026.50 (7025.14–7027.74) |
 
-   A transit of 0.39% depth and 14.6 h; a single new time would shrink the model sharply.
+   0.39% deep, 14.6 h long; one new time would shrink the model sharply.
 3. TESS (sectors 74, 75, 81, 82; 2-min cadence) covers one transit of c (sector 74) at ~2000 ppm noise per transit
    window and cannot time it; b's transits have S/N ~0.5 each.
-4. Gaia: X shifts the star by ~0.2 μas, far below Gaia's reach; the elevated RUWE comes from the stellar companion.
+4. Gaia: X moves the star by ~0.2 μas, far below Gaia's reach; the elevated RUWE comes from the stellar companion.
 
 ## 6. Conclusions
 
-The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.2–1.4 M_J planet at 62.8 d near the 3:1 and
-2:1 resonances with b and c. b is a 4–4.5 R⊕ sub-Saturn on an eccentric orbit, c a ~9–10 R⊕ giant. The solution is
-testable with RVs (57–60 m/s) and with one new transit of c.
+The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.35 M_J planet at 62.8 d near the 3:1 and
+2:1 resonances with b and c. b is a ~4.5 R⊕ sub-Saturn on an eccentric orbit, c a ~10 R⊕ giant. The solution is
+testable with RVs (~59 m/s) and with one new transit of c.
 
 ## Reproducibility
 
@@ -152,13 +172,37 @@ Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler
 `kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_inclination.py`, `kepler603_longterm.py`,
 `results/kepler603/tess_c_scan.py`. Numbers: `results/kepler603/REPORT.md`, `mcmc_summary.json`, `dynamics_solutions.csv`.
 
+## References (checked 10 Dec 2026)
+
+- Ballard, S., et al. 2011, ApJ, 743, 200 (arXiv:1109.1561)
+- Berger, T. A., et al. 2018, ApJ, 866, 99 (arXiv:1805.00231)
+- Cincotta, P. M., & Simó, C. 2000, A&AS, 147, 205
+- Deck, K. M., Agol, E., Holman, M. J., & Nesvorný, D. 2014, ApJ, 787, 132 (arXiv:1403.1895)
+- Foreman-Mackey, D., et al. 2013, PASP, 125, 306 (arXiv:1202.3665)
+- Fulton, B. J., & Petigura, E. A. 2018, AJ, 156, 264 (arXiv:1805.01453)
+- Furlan, E., et al. 2017, AJ, 153, 71 (arXiv:1612.02392)
+- Holczer, T., et al. 2016, ApJS, 225, 9 (arXiv:1606.01744)
+- Jontof-Hutter, D., Dalba, P. A., & Livingston, J. H. 2022, AJ, 164, 42 (arXiv:2207.08917)
+- Kane, M., et al. 2019, AJ, 157, 171 (arXiv:1903.02336)
+- Lithwick, Y., Xie, J., & Wu, Y. 2012, ApJ, 761, 122 (arXiv:1207.4192)
+- Mazeh, T., et al. 2013, ApJS, 208, 16 (arXiv:1301.5499)
+- Morton, T. D., et al. 2016, ApJ, 822, 86 (arXiv:1605.02825)
+- Nesvorný, D., et al. 2012, Science, 336, 1133 (arXiv:1208.0942)
+- Ofir, A., & Dreizler, S. 2013, A&A, 555, A58 (arXiv:1206.5347)
+- Ofir, A., et al. 2018, ApJS, 234, 9 (arXiv:1710.10930)
+- Rein, H., & Liu, S.-F. 2012, A&A, 537, A128 (arXiv:1110.4876)
+- Rein, H., & Tamayo, D. 2015, MNRAS, 452, 376 (arXiv:1506.01084)
+- Sullivan, K., et al. 2024, AJ, 168, 129 (arXiv:2406.17648), "Revising Properties of Planet–Host Binary Systems. IV."
+- Wu, D.-H., Rice, M., & Wang, S. 2023, AJ, 165, 171 (arXiv:2302.12778)
+
+Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-603 in their TTV tables.
+
 ## To do before submission
 
-- Read and cite properly: Mazeh et al. 2013, Holczer et al. 2016, Kane et al. 2019, Ofir et al. 2018, Wu et al. 2023,
-  Jontof-Hutter et al. 2022, Sullivan et al. 2024, Furlan et al. 2017; full-text ADS search for KOI-564.
-- A converged sampler (parallel tempering or resonant-angle parametrisation) and a joint fit with the density of c as
-  the stellar-density constraint instead of the Gaia prior.
+- Rerun the MCMC with the corrected density prior (or the density of c), M* = 1.24 M☉, and a sampler that converges
+  (parallel tempering or a resonant-angle parametrisation); update Sect. 4–5.
+- Read Sullivan et al. 2024 for KOI-564 specifically (their SED fit) and an ADS full-text search for "KOI-564"/"Kepler-603".
 - Group timing of d and whether it matters dynamically.
-- Gyr-scale integrations of a few posterior samples (heavy; at low CPU load only).
+- Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).
 - Figures: O−C with model, stacked transits, posterior corner, stability map, c forecast.
-- Choose the venue: AJ / MNRAS paper, or RNAAS for the prediction alone.
+- Venue: AJ / MNRAS paper, or RNAAS for the prediction alone.

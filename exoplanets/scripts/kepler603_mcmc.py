@@ -33,7 +33,7 @@ import kepler603_dynamics as dyn
 OUT = dyn.OUT
 NAMES = ["P_b", "T0_b", "secw_b", "sesw_b", "m_b", "P_c", "T0_c", "secw_c", "sesw_c", "m_c",
          "P_X", "T0_X", "secw_X", "sesw_X", "m_X", "ln_f"]
-DENSITY_RATIO, DENSITY_RATIO_ERR = 1.0, 0.22
+DENSITY_RATIO, DENSITY_RATIO_ERR = 1.0, 0.22   # BUG (found 2026-12-10): Fulton & Petigura's 0.35 is g/cm3 = 0.25 rho_sun, so this should be ~1.2-1.4; rerun
 
 DATA, EPHEM = dyn.load_data()
 _best = pd.read_csv(OUT / "dynamics_solutions.csv")
