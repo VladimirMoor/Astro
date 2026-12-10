@@ -1,0 +1,97 @@
+{
+  "gaia": {
+    "target_G": 15.513165,
+    "neighbour_G": 19.028395,
+    "delta_G": 3.515229999999999,
+    "flux_ratio": 0.03925617671584926,
+    "parallax_target": 1.060746188819596,
+    "parallax_neighbour": 0.9697247832104388,
+    "parallax_err_neighbour": 0.24741708,
+    "pm_target": [
+      2.167640045883404,
+      0.4709668981553013
+    ],
+    "pm_neighbour": [
+      -0.6760208369000966,
+      -6.299701259914358
+    ],
+    "relative_pm_masyr": 7.343592753071989,
+    "neighbour_offset_2017_5": [
+      0.91,
+      -0.112
+    ],
+    "neighbour_offset_2011_5": [
+      0.914,
+      -0.075
+    ],
+    "separation_2011_5": 0.9174559570596867
+  },
+  "kic_minus_target_2017_5": [
+    0.142,
+    0.02
+  ],
+  "planets": {
+    "K01884.01": {
+      "disposition_dr25": "FALSE POSITIVE",
+      "score": 0.011,
+      "fpflag_nt": 1,
+      "fpflag_co": 0,
+      "comment": "LPP_DV",
+      "observed_offset_from_kic": [
+        -0.08,
+        0.08
+      ],
+      "error_with_floor": [
+        0.224,
+        0.172
+      ],
+      "target": {
+        "predicted_offset_from_kic": [
+          -0.155,
+          -0.023
+        ],
+        "chi2": 0.47,
+        "p": 0.7897711164061431
+      },
+      "neighbour": {
+        "predicted_offset_from_kic": [
+          0.772,
+          -0.095
+        ],
+        "chi2": 15.56,
+        "p": 0.00041853897936888903
+      }
+    },
+    "K01884.02": {
+      "disposition_dr25": "CANDIDATE",
+      "score": 0.989,
+      "fpflag_nt": 0,
+      "fpflag_co": 0,
+      "comment": "CENT_KIC_POS",
+      "observed_offset_from_kic": [
+        -0.38,
+        0.58
+      ],
+      "error_with_floor": [
+        0.316,
+        0.608
+      ],
+      "target": {
+        "predicted_offset_from_kic": [
+          -0.155,
+          -0.023
+        ],
+        "chi2": 1.49,
+        "p": 0.4751719345702018
+      },
+      "neighbour": {
+        "predicted_offset_from_kic": [
+          0.772,
+          -0.095
+        ],
+        "chi2": 14.51,
+        "p": 0.000707906956262921
+      }
+    }
+  }
+}
