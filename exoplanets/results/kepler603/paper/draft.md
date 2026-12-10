@@ -54,7 +54,7 @@ drifting transits (web and arXiv search; no ADS full-text search). We provide al
   2600–7000 d) and phase (minimum at BKJD 950–1000).
 - Not light-travel time: a distant companion would shift both planets alike; b's O−C range is 25× c's.
 
-Figure 1: O−C of b and c (`oc_bc.png`).
+Figure 1 (`fig1_oc.pdf`): O−C of b and c against the best linear ephemerides, with the best stable N-body solution.
 
 ## 3. Star, companion and planet radii
 
@@ -78,7 +78,7 @@ measures ρ* directly. Stacked at the measured times (6 clean transits): R_p/R* 
 (69.3–73.5), b = 0.18, duration 14.6 h, ρ* = 0.308 ± 0.021 ρ☉, i.e. R* = 1.59 ± 0.04 R☉ for M* = 1.24 M☉. The
 isochrone density corrected for the companion's light (~0.29–0.31 ρ☉) agrees.
 
-**Planet b.** Stacking on a linear ephemeris smears the transit (422 ppm). At the measured times (37 transits):
+**Planet b** (Figure 2, `fig2_transits.pdf`). Stacking on a linear ephemeris smears the transit (434 ppm on the DR25 ephemeris). At the measured times (37 transits):
 783 ± 17 ppm, R_p/R* = 0.0254 ± 0.0018, 7.8 ± 0.4 h; Holczer's times give 775 ± 17 ppm (their own depth: 819 ppm),
 and a 0.5-d offset gives 0 ppm.
 
@@ -101,7 +101,7 @@ inclination of X; ~2° suffices for X not to transit); d is neglected. Transit t
 
 **Grid.** 230 starting periods of X from 8 to 110 d × 4 phases × 2 masses = 1840 least-squares fits, each checked with
 MEGNO over 10⁵ orbits of b (REBOUND, Rein & Liu 2012; WHFast, Rein & Tamayo 2015; MEGNO, Cincotta & Simó 2000). Only
-12% of all fits are stable.
+12% of all fits are stable (Figure 3, `fig3_grid.pdf`).
 
 | Solution (M* = 1.1 M☉) | χ² (65 times) | MEGNO |
 |---|---|---|
@@ -146,7 +146,7 @@ Gyr stability is not demonstrated.
 1. **Radial velocities:** K ≈ 59 m/s (48–66 for M* = 1.1) with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
    V ≈ 15 this is within reach of HARPS-N or HIRES in one season. The companion (~9% of the optical light) slightly
    lowers the measured K.
-2. **Transits of c** (BKJD = BJD_TDB − 2454833; preliminary MCMC median and 68% range):
+2. **Transits of c** (BKJD = BJD_TDB − 2454833; preliminary MCMC median and 68% range; Figure 4, `fig4_forecast.pdf`):
 
 | Date (≈) | Linear ephemeris | N-body |
 |---|---|---|
@@ -204,5 +204,5 @@ Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-
 - Read Sullivan et al. 2024 for KOI-564 specifically (their SED fit) and an ADS full-text search for "KOI-564"/"Kepler-603".
 - Group timing of d and whether it matters dynamically.
 - Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).
-- Figures: O−C with model, stacked transits, posterior corner, stability map, c forecast.
+- Figures 1–4 drafted (`scripts/kepler603_figures.py`); redraw Fig. 4 from the corrected MCMC (`--tag _v2`); add a posterior corner plot.
 - Venue: AJ / MNRAS paper, or RNAAS for the prediction alone.
