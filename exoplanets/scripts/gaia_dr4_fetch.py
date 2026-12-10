@@ -36,7 +36,9 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-TABLES = r"gaia_source$|nss_|epoch|rvs_|vari_planetary|vari_summary|vari_eclipsing|astrophysical_parameters$"
+TABLES = (r"gaia_source$|nss_(?!orbital_alternative)|epoch|rvs_|vari_planetary|vari_summary|vari_eclipsing"
+          r"|vari_rad_vel|vari_rotation|astrophysical_parameters$|all_source_(astrometry|rvs|flags)$"
+          r"|exoplanet_candidates|rv_constrained")
 
 
 def gaia():
@@ -54,7 +56,7 @@ def query(G, adql, tries=8, wait=60):
             return G.launch_job_async(adql, verbose=False).get_results().to_pandas()
         except Exception as err:                                 # noqa: BLE001
             msg = str(err).splitlines()[0][:200]
-            if k == tries - 1:
+            if k == tries - 1 or "Invalid size specifier" in msg:      # astroquery cannot parse that column: no use retrying
                 raise
             pause = min(wait * 2**k, 1800)
             print(f"    archive: {msg} -> retry in {pause} s", flush=True)
@@ -113,11 +115,17 @@ def fetch_tables(G, schema, cols, ids, out, pattern):
         if f.exists():
             got[t] = pd.read_csv(f)
             continue
+        where = f"WHERE source_id IN ({','.join(map(str, ids))})"
         try:
-            d = query(G, f"SELECT * FROM {t} WHERE source_id IN ({','.join(map(str, ids))})")
+            d = query(G, f"SELECT * FROM {t} {where}")
         except Exception as err:                                 # noqa: BLE001
-            print(f"  {t}: failed ({str(err)[:120]})", flush=True)
-            continue
+            bad = re.search(r"in field '([^']+)'", str(err))
+            if not (bad and "Invalid size specifier" in str(err)):
+                print(f"  {t}: failed ({str(err)[:120]})", flush=True)
+                continue
+            keep = [c for c in sorted(have[t]) if c != bad.group(1)]       # drop the column astroquery cannot read
+            d = query(G, f"SELECT {', '.join(keep)} FROM {t} {where}")
+            print(f"  {t}: column {bad.group(1)} left out (astroquery cannot parse it)", flush=True)
         f.parent.mkdir(parents=True, exist_ok=True)
         d.to_csv(f, index=False)
         got[t] = d
