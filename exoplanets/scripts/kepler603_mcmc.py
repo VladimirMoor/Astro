@@ -8,8 +8,11 @@ mass of b, c, X; coplanar, edge-on) plus ln f, a common factor on the timing err
 (the best fit has reduced chi^2 ~ 3). Priors: uniform within dyn.bounds (mass of b
 from 1 M_Earth), uniform in sqrt(e) cos w / sqrt(e) sin w (uniform in e and w), and
 the transit duration of b: the stellar density from the transit shape for a
-circular orbit (0.353 solar) must match the Gaia-based density (0.35 +- 0.07 solar,
-Fulton & Petigura 2018), i.e. ((1 + e sin w) / sqrt(1 - e^2))^3 = 1.0 +- 0.22.
+circular orbit (0.353 solar) over the true stellar density, ((1 + e sin w) / sqrt(1 - e^2))^3, is set by
+--density-ratio/--density-err. The first run (tag '') used 1.0 +- 0.22, a unit error: Fulton & Petigura's
+0.35 is g/cm3 = 0.25 solar. Corrected (tag '_v2'): 1.2 +- 0.25, between the density from the transit of the
+nearly circular c (0.308 solar -> 1.15) and the raw isochrone density (0.25 solar -> 1.42).
+--init <npz>: start the walkers from the last step of an earlier chain.
 Start: the best stable solution in dynamics_solutions.csv (period of X ~ 62.85 d).
 
 "run" writes results/kepler603/mcmc_chain.npz. "analyse" discards the first half,
@@ -33,7 +36,11 @@ import kepler603_dynamics as dyn
 OUT = dyn.OUT
 NAMES = ["P_b", "T0_b", "secw_b", "sesw_b", "m_b", "P_c", "T0_c", "secw_c", "sesw_c", "m_c",
          "P_X", "T0_X", "secw_X", "sesw_X", "m_X", "ln_f"]
-DENSITY_RATIO, DENSITY_RATIO_ERR = 1.0, 0.22   # BUG (found 2026-12-10): Fulton & Petigura's 0.35 is g/cm3 = 0.25 rho_sun, so this should be ~1.2-1.4; rerun
+# first run: 1.0 +- 0.22 (wrong, see docstring). Read from the environment so that spawned pool workers see it.
+import os
+DENSITY_RATIO = float(os.environ.get("K603_DENSITY_RATIO", 1.0))
+DENSITY_RATIO_ERR = float(os.environ.get("K603_DENSITY_ERR", 0.22))
+TAG = os.environ.get("K603_TAG", "")
 
 DATA, EPHEM = dyn.load_data()
 _best = pd.read_csv(OUT / "dynamics_solutions.csv")
@@ -62,12 +69,15 @@ def log_prob(theta):
     return lp - 0.5 * np.sum(r**2) / f2 - len(r) * ln_f
 
 
-def run(steps, walkers, workers, resume=False):
+def run(steps, walkers, workers, resume=False, init=None):
     import emcee
     previous = None
     if resume:
-        previous = dict(np.load(OUT / "mcmc_chain.npz"))       # eager: the file is overwritten below
+        previous = dict(np.load(OUT / f"mcmc_chain{TAG}.npz"))       # eager: the file is overwritten below
         p0 = previous["chain"][-1]
+        walkers = p0.shape[0]
+    elif init:
+        p0 = np.load(init)["chain"][-1]
         walkers = p0.shape[0]
     else:
         rng = np.random.default_rng(3)
@@ -81,7 +91,7 @@ def run(steps, walkers, workers, resume=False):
         if previous is not None:
             chain = np.concatenate([previous["chain"], chain])
             lp = np.concatenate([previous["log_prob"], lp])
-        np.savez(OUT / "mcmc_chain.npz", chain=chain, log_prob=lp, names=NAMES)
+        np.savez(OUT / f"mcmc_chain{TAG}.npz", chain=chain, log_prob=lp, names=NAMES)
 
     with Pool(workers) as pool:
         sampler = emcee.EnsembleSampler(walkers, p0.shape[1], log_prob, pool=pool)
@@ -119,7 +129,7 @@ def analyse(n_samples, workers):
     import matplotlib.pyplot as plt
     from kepler603_solutions import TESS_S74
 
-    z = np.load(OUT / "mcmc_chain.npz")
+    z = np.load(OUT / f"mcmc_chain{TAG}.npz")
     chain, lp = z["chain"], z["log_prob"]
     burn = chain.shape[0] // 2
     flat = chain[burn:].reshape(-1, chain.shape[2])
@@ -139,7 +149,7 @@ def analyse(n_samples, workers):
     s["K_X_ms"] = [e["K_X_ms"] for e in ev]
     s["stable"] = s.megno.between(1.0, 2.2)
     fut = [e["c_future"] for e in ev]
-    s.to_csv(OUT / "mcmc_samples.csv", index=False)
+    s.to_csv(OUT / f"mcmc_samples{TAG}.csv", index=False)
 
     T0c, Pc = EPHEM["c"]
     n_events = min(len(f) for f in fut)
@@ -162,7 +172,7 @@ def analyse(n_samples, workers):
                                  for lo, hi in ((1, 5), (5, 10), (10, 20), (20, 60))},
                "K_X_ms": list(np.percentile(s.K_X_ms, [16, 50, 84])),
                "c_forecast": forecast}
-    (OUT / "mcmc_summary.json").write_text(json.dumps(summary, indent=2, default=float))
+    (OUT / f"mcmc_summary{TAG}.json").write_text(json.dumps(summary, indent=2, default=float))
     print(json.dumps({k: v for k, v in summary.items() if k != "posterior"}, indent=2, default=float))
 
     fig, axes = plt.subplots(2, 3, figsize=(15, 8))
@@ -186,7 +196,7 @@ def analyse(n_samples, workers):
     ax.hist(s.K_X_ms, bins=30, color="#2a6fdb")
     ax.set_xlabel("RV semi-amplitude of X [m/s]")
     fig.tight_layout()
-    fig.savefig(OUT / "mcmc.png", dpi=130)
+    fig.savefig(OUT / f"mcmc{TAG}.png", dpi=130)
 
 
 if __name__ == "__main__":
@@ -197,8 +207,16 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--samples", type=int, default=400)
     parser.add_argument("--resume", action="store_true", help="continue the saved chain from its last step")
+    parser.add_argument("--init", help="start walkers from the last step of this chain (.npz)")
+    parser.add_argument("--tag", default="", help="suffix of the output files, e.g. _v2")
+    parser.add_argument("--density-ratio", type=float, default=1.0)
+    parser.add_argument("--density-err", type=float, default=0.22)
     args = parser.parse_args()
+    os.environ["K603_TAG"], TAG = args.tag, args.tag
+    os.environ["K603_DENSITY_RATIO"], os.environ["K603_DENSITY_ERR"] = str(args.density_ratio), str(args.density_err)
+    DENSITY_RATIO, DENSITY_RATIO_ERR = args.density_ratio, args.density_err
+    print(f"tag '{TAG}', density ratio prior {DENSITY_RATIO} +- {DENSITY_RATIO_ERR}", flush=True)
     if args.step == "run":
-        run(args.steps, args.walkers, args.workers, args.resume)
+        run(args.steps, args.walkers, args.workers, args.resume, args.init)
     else:
         analyse(args.samples, args.workers)

@@ -71,3 +71,4 @@ results/single_events/*/chains_vetted.csv
 # QATS: per-star search output is 200 MB (regenerate with scripts/qats_search.py)
 results/qats/*/summary.jsonl
 results/qats_*.log
+results/kepler603/*.log
