@@ -318,6 +318,12 @@ def plot(mA):
              label="retrograde, mutual inclination 148-166 deg")
     ax2.plot([r["p"][0] for r in fam["pro"]], [r["chi2"] for r in fam["pro"]], "D:", color=muted, ms=5, mfc="white",
              lw=1.4, label="prograde, 25-38 deg: excluded (TESS eclipses would be 1.4x longer or gone)")
+    mc_path = D / "mcmc_summary.json"
+    if mc_path.exists():
+        q = json.loads(mc_path.read_text())["tess_ok"]["m_C"]
+        ax2.axvspan(q["median"] - q["minus"], q["median"] + q["plus"], color=orange, alpha=0.15, lw=0,
+                    label=f"MCMC 68% (m_A free, 1.2 +- 0.2): m_C = {q['median']:.3f} "
+                          f"-{q['minus']:.3f} +{q['plus']:.3f}")
     ax2.axhline(lt["chi2"], color=muted, ls="--", lw=1.2, label="light time only")
     ax2.set_xscale("log")
     ax2.set_ylim(150, 1100)
@@ -327,6 +333,9 @@ def plot(mA):
     ax2.legend(fontsize=8, frameon=False, loc="upper left")
     out = D / f"triple_fit_mA{mA:g}.png"
     fig.savefig(out, dpi=140, bbox_inches="tight")
+    (D / "note").mkdir(exist_ok=True)
+    fig.savefig(D / "note" / "fig1.pdf", bbox_inches="tight")
+    fig.savefig(D / "note" / "fig1.png", dpi=200, bbox_inches="tight")
     print(out)
 
 
