@@ -628,7 +628,7 @@ known_check:
   date: "2026-12-10"
   sources: [Skydex findings, SIMBAD (34 references), arXiv search (KOI-190, KIC 5771719, TIC 120317595), VizieR J/ApJS/208/16 (Mazeh+2013), VizieR J/AJ/151/68 (Kirk+2016 Kepler EB catalogue), Villanova Kepler EB catalogue, Borkovits+2015 MNRAS 448 946, Borkovits+2016 MNRAS 455 4136, Borkovits+2025 arXiv:2502.09480, Conroy+2014 AJ 147 45, Rappaport+2013 ApJ 768 33, Gies+2012 AJ 143 137, Zasche+2015 AJ 149 197, Santerne+2012 A&A 545 A76, Szabó+2013 A&A 553 A17, Ford+2011 ApJS 197 2, Ford+2012 ApJ 756 185, Steffen+2012 ApJ 756 186, Baranec+2016 AJ 152 18, Furlan+2017 AJ 153 71, Atkinson+2017 AJ 153 25, Hirsch+2017 AJ 153 117, Ijspeert+2024 A&A 685 A62, Lurie+2017 AJ 154 250]
   result: "The timing variation is catalogued: Mazeh+2013 fit a 267 ± 22 d, 4.3-min cosine and call it 'probably' the light-travel-time effect of a third star (citing Santerne+2012), without a model; Szabó+2013 set it aside as a long-cadence stroboscopic artefact. Santerne+2012 call the system a likely hierarchical triple from two SOPHIE spectra. Not in any ETV or triple catalogue (Rappaport+2013, Conroy+2014, Borkovits+2015/2016/2025, Gies+2012, Zasche+2015). No published dynamical model, third-body mass or orbit found. No ADS full-text search."
-reported_to: "not yet"
+reported_to: "not yet"  # published on Skydex 2026-12-10: https://skydex.org/koi-190-retrograde-third-star (macrogrants/skydex PR 118)
 ---
 
 ## Evidence
