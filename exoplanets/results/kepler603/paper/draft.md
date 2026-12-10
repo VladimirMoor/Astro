@@ -25,6 +25,8 @@ stellar reflex velocity of ~59 m/s with a 62.8-d period and transits of c 1–2 
 Large TTVs can reveal planets that do not transit, as for Kepler-19 c (Ballard et al. 2011) and Kepler-46 c
 (Nesvorný et al. 2012). The TTVs of Kepler-603 are well catalogued but have not been modelled:
 
+- Ford et al. (2012) and Steffen et al. (2012), first 16–17 months: b is not flagged (O−C within ±45 min; sinusoid
+  S/N 4.6, below their threshold) — the large arc had not yet developed.
 - Mazeh et al. (2013): KOI-564.01 (b) has significant TTVs (37 transits; periodogram peak at the ~1050-d baseline
   limit); c is not significant in their data.
 - Holczer et al. (2016): both b and c are flagged as having significant TTVs (polynomial model; b's amplitude
@@ -34,13 +36,18 @@ Large TTVs can reveal planets that do not transit, as for Kepler-19 c (Ballard e
   of 1920 d (b, 870 min) and 1454 d (c, 21 min).
 - Wu, Rice & Wang (2023): c is one of the warm Jupiters whose TTVs (1236-d period, 31-min amplitude) they attribute,
   statistically, to a nearby planetary companion, with no system-specific analysis.
+- Holczer et al. (2015) find no spot-induced TTVs; Leleu et al. (2021) list Kepler-603 among known TTV systems with
+  > 3 h amplitude, without analysis.
+- Bovaird, Lineweaver & Jacobsen (2015) predict, from a Titius–Bode extrapolation, an extra planet at 530 ± 110 d —
+  not a dynamical inference and unrelated to the 62.8-d solution here.
 - Jontof-Hutter, Dalba & Livingston (2022) excluded KOI-564 from TTV mass modelling because its known planets have
   period ratios above 4 and are "likely noninteracting".
 - The NASA Exoplanet Archive (default parameters: Morton et al. 2016) sets `ttv_flag = 1` for c but 0 for b; the
   listed masses are computed from a mass–radius relation, not measured. d was first reported by Ofir & Dreizler (2013).
 
 We found no published dynamical solution, perturber period or mass, transit forecast, or radius that accounts for the
-drifting transits (web and arXiv search; no ADS full-text search). We provide all four.
+drifting transits (all 67 SIMBAD references screened by title, the relevant ones read; web and arXiv search; no ADS
+full-text search). We provide all four.
 
 ## 2. Data and transit times
 
@@ -144,7 +151,8 @@ Gyr stability is not demonstrated.
 ## 5. Predictions
 
 1. **Radial velocities:** K ≈ 59 m/s (48–66 for M* = 1.1) with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
-   V ≈ 15 this is within reach of HARPS-N or HIRES in one season. The companion (~9% of the optical light) slightly
+   V ≈ 15 this is within reach of HARPS-N or HIRES in one season. Existing APOGEE RVs (25 visits over 263 d, Cañas
+   et al. 2023; DR17 scatter 0.25 km/s, errors 0.12 km/s) are too imprecise to test it. The companion (~9% of the optical light) slightly
    lowers the measured K.
 2. **Transits of c** (BKJD = BJD_TDB − 2454833; preliminary MCMC median and 68% range; Figure 4, `fig4_forecast.pdf`):
 
@@ -175,15 +183,20 @@ Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler
 ## References (checked 10 Dec 2026)
 
 - Ballard, S., et al. 2011, ApJ, 743, 200 (arXiv:1109.1561)
+- Bovaird, T., Lineweaver, C. H., & Jacobsen, S. K. 2015, MNRAS, 448, 3608 (arXiv:1412.6230)
+- Cañas, C. I., et al. 2023, ApJS, 265, 50 (arXiv:2302.07713)
 - Berger, T. A., et al. 2018, ApJ, 866, 99 (arXiv:1805.00231)
 - Cincotta, P. M., & Simó, C. 2000, A&AS, 147, 205
 - Deck, K. M., Agol, E., Holman, M. J., & Nesvorný, D. 2014, ApJ, 787, 132 (arXiv:1403.1895)
+- Ford, E. B., et al. 2012, ApJ, 756, 185 (arXiv:1201.1892)
 - Foreman-Mackey, D., et al. 2013, PASP, 125, 306 (arXiv:1202.3665)
 - Fulton, B. J., & Petigura, E. A. 2018, AJ, 156, 264 (arXiv:1805.01453)
 - Furlan, E., et al. 2017, AJ, 153, 71 (arXiv:1612.02392)
+- Holczer, T., et al. 2015, ApJ, 807, 170 (arXiv:1504.04028)
 - Holczer, T., et al. 2016, ApJS, 225, 9 (arXiv:1606.01744)
 - Jontof-Hutter, D., Dalba, P. A., & Livingston, J. H. 2022, AJ, 164, 42 (arXiv:2207.08917)
 - Kane, M., et al. 2019, AJ, 157, 171 (arXiv:1903.02336)
+- Leleu, A., et al. 2021, A&A, 655, A66 (arXiv:2111.06825)
 - Lithwick, Y., Xie, J., & Wu, Y. 2012, ApJ, 761, 122 (arXiv:1207.4192)
 - Mazeh, T., et al. 2013, ApJS, 208, 16 (arXiv:1301.5499)
 - Morton, T. D., et al. 2016, ApJ, 822, 86 (arXiv:1605.02825)
@@ -192,6 +205,7 @@ Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler
 - Ofir, A., et al. 2018, ApJS, 234, 9 (arXiv:1710.10930)
 - Rein, H., & Liu, S.-F. 2012, A&A, 537, A128 (arXiv:1110.4876)
 - Rein, H., & Tamayo, D. 2015, MNRAS, 452, 376 (arXiv:1506.01084)
+- Steffen, J. H., et al. 2012, ApJ, 756, 186 (arXiv:1201.1873)
 - Sullivan, K., et al. 2024, AJ, 168, 129 (arXiv:2406.17648), "Revising Properties of Planet–Host Binary Systems. IV."
 - Wu, D.-H., Rice, M., & Wang, S. 2023, AJ, 165, 171 (arXiv:2302.12778)
 
