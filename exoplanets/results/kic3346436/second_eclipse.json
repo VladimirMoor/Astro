@@ -1,0 +1,132 @@
+{
+ "10h": {
+  "noise_ppm": 35.3,
+  "after_1238": {
+   "coverage": 0.87,
+   "best_t": 1314.54,
+   "best_depth_ppm": 114,
+   "snr": 3.2,
+   "global_rank": 19
+  },
+  "before_299": {
+   "coverage": 0.89,
+   "best_t": 373.29,
+   "best_depth_ppm": 269,
+   "snr": 7.6,
+   "global_rank": 1
+  },
+  "alt_755": {
+   "coverage": 0.84,
+   "best_t": 715.79,
+   "best_depth_ppm": 100,
+   "snr": 2.8,
+   "global_rank": 32
+  },
+  "primary_996_depth_ppm": 133827,
+  "n_global_above_5sigma": 6
+ },
+ "20h": {
+  "noise_ppm": 48.8,
+  "after_1238": {
+   "coverage": 0.88,
+   "best_t": 1216.04,
+   "best_depth_ppm": 227,
+   "snr": 4.6,
+   "global_rank": 19
+  },
+  "before_299": {
+   "coverage": 0.9,
+   "best_t": 373.29,
+   "best_depth_ppm": 272,
+   "snr": 5.6,
+   "global_rank": 14
+  },
+  "alt_755": {
+   "coverage": 0.84,
+   "best_t": 823.29,
+   "best_depth_ppm": 157,
+   "snr": 3.2,
+   "global_rank": 38
+  },
+  "primary_996_depth_ppm": 99102,
+  "n_global_above_5sigma": 18
+ },
+ "30h": {
+  "noise_ppm": 64.9,
+  "after_1238": {
+   "coverage": 0.87,
+   "best_t": 1315.04,
+   "best_depth_ppm": 248,
+   "snr": 3.8,
+   "global_rank": 23
+  },
+  "before_299": {
+   "coverage": 0.88,
+   "best_t": 373.04,
+   "best_depth_ppm": 273,
+   "snr": 4.2,
+   "global_rank": 19
+  },
+  "alt_755": {
+   "coverage": 0.82,
+   "best_t": 823.29,
+   "best_depth_ppm": 233,
+   "snr": 3.6,
+   "global_rank": 33
+  },
+  "primary_996_depth_ppm": 69414,
+  "n_global_above_5sigma": 16
+ },
+ "45h": {
+  "noise_ppm": 83.2,
+  "after_1238": {
+   "coverage": 0.86,
+   "best_t": 1315.04,
+   "best_depth_ppm": 303,
+   "snr": 3.6,
+   "global_rank": 35
+  },
+  "before_299": {
+   "coverage": 0.89,
+   "best_t": 207.54,
+   "best_depth_ppm": 319,
+   "snr": 3.8,
+   "global_rank": 28
+  },
+  "alt_755": {
+   "coverage": 0.82,
+   "best_t": 823.29,
+   "best_depth_ppm": 290,
+   "snr": 3.5,
+   "global_rank": 45
+  },
+  "primary_996_depth_ppm": 45648,
+  "n_global_above_5sigma": 19
+ },
+ "60h": {
+  "noise_ppm": 86.4,
+  "after_1238": {
+   "coverage": 0.86,
+   "best_t": 1225.79,
+   "best_depth_ppm": 342,
+   "snr": 4.0,
+   "global_rank": 47
+  },
+  "before_299": {
+   "coverage": 0.89,
+   "best_t": 207.29,
+   "best_depth_ppm": 362,
+   "snr": 4.2,
+   "global_rank": 36
+  },
+  "alt_755": {
+   "coverage": 0.82,
+   "best_t": 823.29,
+   "best_depth_ppm": 303,
+   "snr": 3.5,
+   "global_rank": 80
+  },
+  "primary_996_depth_ppm": 34091,
+  "n_global_above_5sigma": 27
+ }
+}
