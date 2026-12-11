@@ -1,7 +1,9 @@
 # KOI-190: the 270-day eclipse-timing signal comes from a ~0.1 M☉ star on a retrograde orbit, not light travel time
 
+**Vladimir Moor** (Independent researcher; contact e-mail: [to be entered at submission])
+
 *Draft v2, 11 December 2026. RNAAS format: abstract ≤ 150 words, ≤ 1500 words in total including title, headings,
-caption and references, one figure (fig1.pdf). Authors: [to be decided]. Literature checked 10 Dec 2026 against
+caption and references, one figure (fig1.pdf). Author line decided 11 Dec 2026. Literature checked 10 Dec 2026 against
 arXiv full texts, VizieR and the SIMBAD bibliography (34 references); NASA ADS not used. Reference metadata
 (authors, DOIs, volumes) checked against the arXiv API on 11 Dec 2026.*
 
