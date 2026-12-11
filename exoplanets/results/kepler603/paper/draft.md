@@ -16,7 +16,7 @@ transit times of b and 8 of c with an N-body model over a grid of 1840 starting 
 filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.03 d and
 m sin i ≈ 1.3 (1.0–1.6) M_J (for M* = 1.24 M☉), near the 3:1 resonance with b and the 2:1 resonance with c, with e_b ≈ 0.2.
 A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b. The preferred
-system is formally chaotic but survives at least 5.8 Myr of direct integration. Stacking the transits at their
+system is formally chaotic, but all 32 posterior samples we integrated survive 5.8 Myr. Stacking the transits at their
 measured times and correcting for the ~9% of Kepler-band light from the stellar companion at 0.085″ (Sullivan et al.
 2024) gives R_b = 4.3–4.6 R⊕ and R_c = 9.7–10.4 R⊕ (the archive default for b is 2.65 R⊕). The model predicts a
 stellar reflex velocity of ~57 m/s (47–70) with a 62.8-d period and the next transits of c ~1 d after the linear
@@ -149,11 +149,12 @@ read as the region of good, roughly equally likely fits rather than as formal cr
 are underestimated by ~1.6× (red noise, spots, or the neglected d).
 
 **Stability.** 21% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction is 32–45% for
-m_b = 1–20 M⊕ and 2% for 20–60 M⊕. [Long integrations of 16 regular and 16 chaotic posterior samples (5.8 Myr each)
-running: `scripts/kepler603_longterm_posterior.py`.] Direct integrations of the best solution (stopped at a b–X approach closer than
-3 mutual Hill radii or an ejection) survive 0.58 Myr for m_b = 3 and 8 M⊕ and 5.8 Myr for 15 and 25 M⊕; semi-major
-axes vary by 2–4%, eccentricities wander up to 0.3 (b), 0.08 (X), 0.09 (c). The system is chaotic but long-lived;
-Gyr stability is not demonstrated.
+m_b = 1–20 M⊕ and 2% for 20–60 M⊕. Chaos does not mean break-up: we integrated 16 regular and 16 chaotic
+posterior samples (drawn at random; m_b = 1.6–48 M⊕) for 10⁸ orbits of b (5.8 Myr) each, stopping at a b–X approach
+closer than 3 mutual Hill radii or an ejection. All 32 survived. The largest eccentricities reached were 0.26 (b),
+0.06 (X) and 0.09 (c) for the regular samples and 0.28, 0.09 and 0.18 for the chaotic ones. Earlier integrations of
+the best solution gave the same picture (5.8 Myr for m_b = 15 and 25 M⊕). The system is chaotic but long-lived over
+the posterior; Gyr stability is not demonstrated.
 
 ## 5. Predictions
 
@@ -187,7 +188,7 @@ testable with RVs (~57 m/s) and with one new transit of c.
 ## Reproducibility
 
 Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler603_dynamics.py`,
-`kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_inclination.py`, `kepler603_longterm.py`,
+`kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_inclination.py`, `kepler603_longterm.py`, `kepler603_longterm_posterior.py`,
 `results/kepler603/tess_c_scan.py`. Numbers: `results/kepler603/REPORT.md`, `mcmc_summary.json`, `dynamics_solutions.csv`.
 
 ## References (checked 10 Dec 2026)

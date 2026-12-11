@@ -78,7 +78,7 @@ reported_to: "not yet"
 - **Both planets feel the same perturber.** c (independent times, median error 3 min) shows an arc of the same shape and phase as b's (super-period ~3400 d, minimum at BKJD 950-1000). A distant companion's light-travel time would shift both planets equally; b's arc is 25 times larger than c's, so it is a dynamical effect.
 - **The known planets cannot do it.** No pair is near a first-order resonance (P_c/P_b = 6.07, P_b/P_d = 3.39). An N-body fit with b and c alone gives χ² = 86 600 for 65 times.
 - **A systematic search, not a single fit.** 1840 N-body fits (TTVFast) with a third, unseen planet started at 230 periods from 8 to 110 d, each checked for chaos with MEGNO (REBOUND). The best dynamically regular solution is at 62.85 d (χ² 151.6); the best alternative, 28 M_E at 31.7 d, is worse by Δχ² = 21 and chaotic for any realistic mass of b; solutions near 42 d (2:1 with b) are ≥ 194 and unstable.
-- **Long-lived.** Direct integrations of the best solution survive 0.6-5.8 Myr depending on the mass of b; the system is formally chaotic, and Gyr stability is not shown.
+- **Long-lived.** 32 posterior samples (16 regular, 16 chaotic by MEGNO) integrated for 5.8 Myr each: all 32 survive, with eccentricities staying below 0.3. The system is formally chaotic but does not break up; Gyr stability is not shown.
 
 ## Measured
 - Transit times: 57 of b (34 this work, 23 from Holczer+2016), 8 of c (attached).
