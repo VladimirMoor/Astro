@@ -96,15 +96,16 @@ and a 0.5-d offset gives 0 ppm.
 | This work, R* from the density of c | 1.59 ± 0.04 | 4.6 ± 0.4 | 10.4 ± 0.3 | — |
 | This work, luminosity radius corrected for the companion | ~1.49 | 4.3 ± 0.4 | 9.7 ± 0.4 | — |
 | Fulton & Petigura (2018), no dilution correction | 1.52 | 4.0 ± 0.3 | 9.9 ± 0.7 | 2.1 ± 0.2 |
+| Sullivan et al. (2024), primary host, from the DR25 depths | 1.34 | 2.40 ± 0.43 | 7.0 ± 1.3 | 1.58 ± 0.29 |
 | NASA Exoplanet Archive default (Morton et al. 2016) | 1.01 | 2.65 | 6.5 | 1.32 |
 
-Both "this work" rows include the dilution correction. The archive masses (b 7.5, c 34.5, d 2.3 M⊕) come from a
+Both "this work" rows include the dilution correction. Sullivan et al. (2024) apply their correction factor to the DR25 radii, which for b come from the smeared linear-ephemeris transit, and use a hotter, smaller primary; their two-star fit has a single resolved contrast (ΔK′) besides the unresolved photometry. The archive masses (b 7.5, c 34.5, d 2.3 M⊕) come from a
 mass–radius relation and should not be used.
 
 ## 4. Dynamical model
 
 **Setup.** Star plus b, c and an unseen X, coplanar and edge-on (the fit changes little up to ~30° of mutual
-inclination of X; ~2° suffices for X not to transit); d is neglected. Transit times from TTVFast (Deck et al. 2014);
+inclination of X; ~2° suffices for X not to transit); d is neglected (tested below: it does not matter). Transit times from TTVFast (Deck et al. 2014);
 15 free parameters (period, reference transit time, √e cos ω, √e sin ω and mass of each planet). Mass priors: b
 1–60 M⊕, c 10–300 M⊕. Fits used M* = 1.1 M☉; TTVs constrain m/M*, so masses scale with M* (×1.13 for 1.24 M☉).
 
@@ -145,8 +146,10 @@ formally converged: acceptance is 2%, and the autocorrelation time keeps growing
 end), because the likelihood of this chaotic system is rugged (a differential-evolution sampler accepted no
 proposals: a step of a tenth of the distance between two good walkers worsens ln L by tens). The agreement of two
 independent runs with different priors is our main evidence that the quoted ranges are realistic; they should be
-read as the region of good, roughly equally likely fits rather than as formal credible intervals. The timing errors
-are underestimated by ~1.6× (red noise, spots, or the neglected d).
+read as the region of good, roughly equally likely fits rather than as formal credible intervals. Figure 5 (`fig5_corner.pdf`, `scripts/kepler603_corner.py`) shows the posterior. The main degeneracy is between the mass of X and the eccentricity of b (r = −0.91): a heavier X needs a less eccentric b. The mass of c correlates with P_X and e_X (r = 0.72 and 0.75). The lumpy contours reflect the incomplete mixing. The timing errors
+are underestimated by ~1.6× (red noise or spots; the neglected d is not the cause, see below).
+
+**Planet d.** The model leaves out d (6.21 d, ~2 R⊕). Adding it on a circular, coplanar orbit with 2–15 M⊕ (`scripts/kepler603_planet_d.py`, `planet_d_test.json`) and refitting b, c and X with the MCMC likelihood (density prior included) changes χ² by less than 0.6 and leaves the solution in place (P_X = 62.85–62.88 d, m_X = 1.11–1.18 M_J for M* = 1.1 M☉, e_b = 0.19–0.22), also when the fit starts from a different family (e_b ≈ 0.32, m_X ≈ 0.63 M_J) that appears only when a straight line per planet is removed on top of the free periods. The TTVs that b, c and X induce on d are ~0.8 min (semi-amplitude), far below what grouped timing of the 210-ppm transits of d can reach.
 
 **Stability.** 21% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction is 32–45% for
 m_b = 1–20 M⊕ and 2% for 20–60 M⊕. Chaos does not mean break-up: we integrated 16 regular and 16 chaotic
@@ -226,8 +229,8 @@ Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-
 
 - Done 11 Dec: MCMC rerun with the corrected density prior (300 000 steps), Sect. 4–5 updated. Still open: a sampler
   that converges on this rugged likelihood (parallel tempering or a resonant-angle parametrisation).
-- Read Sullivan et al. 2024 for KOI-564 specifically (their SED fit) and an ADS full-text search for "KOI-564"/"Kepler-603".
-- Group timing of d and whether it matters dynamically.
+- Done 11 Dec: Sullivan et al. 2024 numbers for KOI-564 read from their VizieR tables (J/AJ/168/129: sample, table3, table5) and added to Sect. 3. Still open: an ADS full-text search for "KOI-564"/"Kepler-603".
+- Done 11 Dec: planet d (2–15 M⊕) does not change the solution (Δχ² < 0.6); its own TTVs (~0.8 min) are unmeasurable.
 - Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).
-- Figures 1–4 drafted (`scripts/kepler603_figures.py`); Fig. 4 redrawn from the corrected MCMC (`fig4_forecast_v2`); add a posterior corner plot.
+- Figures 1–4 drafted (`scripts/kepler603_figures.py`); Fig. 4 redrawn from the corrected MCMC (`fig4_forecast_v2`); corner plot added (Fig. 5, `fig5_corner`).
 - Venue: AJ / MNRAS paper, or RNAAS for the prediction alone.
