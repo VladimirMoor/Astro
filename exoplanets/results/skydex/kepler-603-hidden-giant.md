@@ -70,7 +70,7 @@ known_check:
   date: "2026-12-10"
   sources: [Skydex findings, NASA Exoplanet Archive, SIMBAD (67 references), arXiv search, VizieR J/ApJS/208/16 (Mazeh+2013), VizieR J/ApJS/225/9 (Holczer+2016), VizieR J/AJ/156/264 (Fulton & Petigura 2018), VizieR J/AJ/168/129 (Sullivan+2024), Ford+2012 ApJ 756 185, Steffen+2012 ApJ 756 186, Ofir+2018 ApJS 234 9, Kane+2019 AJ 157 171, Bovaird+2015 MNRAS 448 3608, Holczer+2015 ApJ 807 170, Leleu+2021 A&A 655 A66, Cañas+2023 ApJS 265 50, Wu+2023 AJ 165 171, Jontof-Hutter+2022 AJ 164 42]
   result: "The TTVs are catalogued (Mazeh+2013, Holczer+2016, Ofir+2018, Kane+2019 rate b and c 9 of 9), and Wu+2023 attribute c's TTVs statistically to a nearby companion without a system-specific analysis. Jontof-Hutter+2022 excluded the system as 'likely noninteracting'. Bovaird+2015 predict an extra planet at 530 ± 110 d from a Titius-Bode extrapolation (not dynamical). All 67 SIMBAD references screened. No published N-body solution, perturber period or mass, or transit forecast found. No ADS full-text search."
-reported_to: "not yet"
+reported_to: "not yet"  # published on Skydex 2026-12-11: https://skydex.org/kepler-603-hidden-giant (macrogrants/skydex PR 329)
 ---
 
 ## Evidence
