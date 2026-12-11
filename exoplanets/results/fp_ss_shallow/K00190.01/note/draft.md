@@ -1,8 +1,9 @@
 # KOI-190: the 270-day eclipse-timing signal comes from a ~0.1 M☉ star on a retrograde orbit, not light travel time
 
-*Draft v1, 10 December 2026, RNAAS format (≤ 1000 words, one figure: fig1.pdf). Authors: TBD. Prepared with Claude
-(AI agent). Literature checked 10 Dec 2026 against arXiv full texts, VizieR and the SIMBAD bibliography
-(34 references); NASA ADS not used.*
+*Draft v2, 11 December 2026. RNAAS format: abstract ≤ 150 words, ≤ 1500 words in total including title, headings,
+caption and references, one figure (fig1.pdf). Authors: [to be decided]. Literature checked 10 Dec 2026 against
+arXiv full texts, VizieR and the SIMBAD bibliography (34 references); NASA ADS not used. Reference metadata
+(authors, DOIs, volumes) checked against the arXiv API on 11 Dec 2026.*
 
 ## Abstract
 
@@ -44,7 +45,7 @@ m₃ ≳ 1.3 M☉. At P₃/P₁ = 22 the dynamical ETV scale, (1/2π)(m₃/m_tot
 We integrate the three bodies with REBOUND (WHFast, Jacobi coordinates; Rein & Liu 2012; Rein & Tamayo 2015).
 B starts on a circular, edge-on orbit; C has free mass, period, e, ω, mean anomaly, inclination and node. An
 eclipse is the minimum of the sky-projected A–B separation, delayed by the light time of A, and a linear
-ephemeris is fitted out. Timing errors are scaled by 1.64 (√(χ²_min/dof)) for red noise. The constant depth
+ephemeris is removed. Timing errors are scaled by 1.64 (√(χ²_min/dof)) for red noise. The constant depth
 enters as one extra datum: since the depth changes by 1.3% per 0.01 in b, the binary's sky inclination changed by
 less than 0.05° (1σ) over the 1411-d Kepler span.
 
@@ -71,11 +72,10 @@ Against LTTE alone, Δχ² = 104 for two extra parameters (F ≈ 19, p ~ 10⁻�
 The third body is a late-M dwarf near the hydrogen-burning limit (P(m_C < 0.075 M☉) = 6%). It gives < 0.1% of
 the light, so the second set of SOPHIE lines belongs to another star. The most likely candidate is the K-type
 companion at 0.19″ (~170 au at ~0.9 kpc), which also explains the Gaia DR3 RUWE of 37 (Gaia Collaboration 2023).
-The system is at least quadruple; the reported drift of that star (0.8 km/s in 19 d), if real, makes it a close
-binary itself.
+The system is therefore at least quadruple.
 
 At P₃/P₁ = 22, dynamical ETVs dominate (Borkovits et al. 2016). A pure LTTE fit here overestimates the third mass
-by an order of magnitude. Retrograde outer orbits occur in hierarchical triples (e.g. Naoz 2016).
+by an order of magnitude.
 
 Two predictions follow:
 - the systemic velocity of A+B varies with P₃ = 270 d and K = 2.2 ± 0.3 km/s;
@@ -88,33 +88,57 @@ family.
 **Figure 1.** Top: eclipse O−C with the LTTE-only, coplanar and retrograde models. Bottom: χ² against m_C; the band
 is the MCMC 68% interval.
 
-## Code and data
+## Data availability and AI disclosure
 
-`scripts/koi190_triple.py` (fits and profile), `scripts/koi190_mcmc.py`, `scripts/koi190_tess_duration.py`,
-`scripts/ltte_fit.py`; timings and results in `results/fp_ss_shallow/K00190.01/`.
+The 84 eclipse times with the model and the MCMC summary are public at https://skydex.org/koi-190-retrograde-third-star.
+The code is available on request.
 
-## References (first authors and arXiv ids verified 10 Dec 2026; full author lists to be filled from ADS)
+The analysis code, the figure script and a first draft of this text were produced with the AI assistant Claude
+(Anthropic, model Claude Opus) under the author's direction; the author checked the data, results, references and
+the final text and takes full responsibility for them.
 
-- Atkinson, D., et al. 2017, AJ, 153, 25 (arXiv:1609.09512)
-- Baranec, C., et al. 2016, AJ, 152, 18 (arXiv:1604.08604)
-- Borkovits, T., et al. 2015, MNRAS, 448, 946 (arXiv:1412.5759)
-- Borkovits, T., et al. 2016, MNRAS, 455, 4136 (arXiv:1510.08272)
-- Borkovits, T., et al. 2025, A&A (arXiv:2502.09480) [volume/page to check]
-- Conroy, K. E., et al. 2014, AJ, 147, 45 (arXiv:1306.0512)
-- Foreman-Mackey, D., Hogg, D. W., Lang, D., & Goodman, J. 2013, PASP, 125, 306
-- Ford, E. B., et al. 2011, ApJS, 197, 2 (arXiv:1102.0544)
-- Ford, E. B., et al. 2012, ApJ, 756, 185 (arXiv:1201.1892)
-- Furlan, E., et al. 2017, AJ, 153, 71 (arXiv:1612.02392)
-- Gaia Collaboration, Vallenari, A., et al. 2023, A&A, 674, A1
-- Hirsch, L. A., et al. 2017, AJ, 153, 117 (arXiv:1701.06577)
-- Kirk, B., et al. 2016, AJ, 151, 68 (arXiv:1512.08830)
-- Lurie, J. C., et al. 2017, AJ, 154, 250 (arXiv:1710.07339)
-- Mazeh, T., et al. 2013, ApJS, 208, 16 (arXiv:1301.5499)
-- Naoz, S. 2016, ARA&A, 54, 441
-- Rappaport, S., et al. 2013, ApJ, 768, 33 (arXiv:1302.0563)
-- Rein, H., & Liu, S.-F. 2012, A&A, 537, A128
-- Rein, H., & Tamayo, D. 2015, MNRAS, 452, 376
-- Santerne, A., et al. 2012, A&A, 545, A76 (arXiv:1206.0601)
-- Steffen, J. H., et al. 2012, ApJ, 756, 186 (arXiv:1201.1873)
-- Szabó, R., et al. 2013, A&A, 553, A17 (arXiv:1207.7229)
-- Zasche, P., et al. 2015, AJ, 149, 197 (arXiv:1506.00848)
+## References
+
+Atkinson, D., Baranec, C., Ziegler, C., Law, N., & Morton, T. 2017, AJ, 153, 25
+
+Baranec, C., Ziegler, C., Law, N. M., Morton, T., Riddle, R., Atkinson, D., Schonhut, J., & Crepp, J. 2016, AJ, 152, 18
+
+Borkovits, T., Rappaport, S., Hajdu, T., & Sztakovics, J. 2015, MNRAS, 448, 946
+
+Borkovits, T., Hajdu, T., Sztakovics, J., Rappaport, S., Levine, A., Bíró, I. B., & Klagyivik, P. 2016, MNRAS, 455, 4136
+
+Borkovits, T., Rappaport, S. A., Mitnyan, T., et al. 2025, A&A, 695, A209
+
+Conroy, K. E., Prša, A., Stassun, K. G., Orosz, J. A., Fabrycky, D. C., & Welsh, W. F. 2014, AJ, 147, 45
+
+Foreman-Mackey, D., Hogg, D. W., Lang, D., & Goodman, J. 2013, PASP, 125, 306
+
+Ford, E. B., Rowe, J. F., Fabrycky, D. C., et al. 2011, ApJS, 197, 2
+
+Ford, E. B., Ragozzine, D., Rowe, J. F., et al. 2012, ApJ, 756, 185
+
+Furlan, E., Ciardi, D. R., Everett, M. E., et al. 2017, AJ, 153, 71
+
+Gaia Collaboration, Vallenari, A., Brown, A. G. A., et al. 2023, A&A, 674, A1
+
+Hirsch, L. A., Ciardi, D. R., Howard, A. W., et al. 2017, AJ, 153, 117
+
+Kirk, B., Conroy, K., Prša, A., et al. 2016, AJ, 151, 68
+
+Lurie, J. C., Vyhmeister, K., Hawley, S. L., et al. 2017, AJ, 154, 250
+
+Mazeh, T., Nachmani, G., Holczer, T., et al. 2013, ApJS, 208, 16
+
+Rappaport, S., Deck, K., Levine, A., Borkovits, T., Carter, J., El Mellah, I., Sanchis-Ojeda, R., & Kalomeni, B. 2013, ApJ, 768, 33
+
+Rein, H., & Liu, S.-F. 2012, A&A, 537, A128
+
+Rein, H., & Tamayo, D. 2015, MNRAS, 452, 376
+
+Santerne, A., Díaz, R. F., Moutou, C., et al. 2012, A&A, 545, A76
+
+Steffen, J. H., Ford, E. B., Rowe, J. F., et al. 2012, ApJ, 756, 186
+
+Szabó, R., Szabó, Gy. M., Dálya, G., Simon, A. E., Hodosán, G., & Kiss, L. L. 2013, A&A, 553, A17
+
+Zasche, P., Wolf, M., Kučáková, H., Vraštil, J., Juryšek, J., Mašek, M., & Jelínek, M. 2015, AJ, 149, 197
