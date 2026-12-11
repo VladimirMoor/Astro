@@ -69,7 +69,7 @@ def log_prob(theta):
     return lp - 0.5 * np.sum(r**2) / f2 - len(r) * ln_f
 
 
-def run(steps, walkers, workers, resume=False, init=None):
+def run(steps, walkers, workers, resume=False, init=None, moves="stretch"):
     import emcee
     previous = None
     if resume:
@@ -94,7 +94,8 @@ def run(steps, walkers, workers, resume=False, init=None):
         np.savez(OUT / f"mcmc_chain{TAG}.npz", chain=chain, log_prob=lp, names=NAMES)
 
     with Pool(workers) as pool:
-        sampler = emcee.EnsembleSampler(walkers, p0.shape[1], log_prob, pool=pool)
+        mv = None if moves == "stretch" else [(emcee.moves.DEMove(), 0.8), (emcee.moves.DESnookerMove(), 0.2)]
+        sampler = emcee.EnsembleSampler(walkers, p0.shape[1], log_prob, pool=pool, moves=mv)
         for i, _ in enumerate(sampler.sample(p0, iterations=steps)):
             if (i + 1) % 2000 == 0:
                 try:
@@ -209,6 +210,8 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true", help="continue the saved chain from its last step")
     parser.add_argument("--init", help="start walkers from the last step of this chain (.npz)")
     parser.add_argument("--tag", default="", help="suffix of the output files, e.g. _v2")
+    parser.add_argument("--moves", choices=["stretch", "de"], default="stretch",
+                        help="emcee proposal: stretch (default) or differential evolution (80%% DE, 20%% snooker)")
     parser.add_argument("--density-ratio", type=float, default=1.0)
     parser.add_argument("--density-err", type=float, default=0.22)
     args = parser.parse_args()
@@ -217,6 +220,6 @@ if __name__ == "__main__":
     DENSITY_RATIO, DENSITY_RATIO_ERR = args.density_ratio, args.density_err
     print(f"tag '{TAG}', density ratio prior {DENSITY_RATIO} +- {DENSITY_RATIO_ERR}", flush=True)
     if args.step == "run":
-        run(args.steps, args.walkers, args.workers, args.resume, args.init)
+        run(args.steps, args.walkers, args.workers, args.resume, args.init, args.moves)
     else:
         analyse(args.samples, args.workers)

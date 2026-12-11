@@ -73,3 +73,5 @@ results/qats/*/summary.jsonl
 results/qats_*.log
 results/kepler603/*.log
 results/fp_ss_shallow/*/*.log
+results/kepler603/*.npz
+results/fp_ss_shallow/*/mcmc_chain.npz

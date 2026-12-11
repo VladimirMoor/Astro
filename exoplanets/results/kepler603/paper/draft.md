@@ -1,8 +1,9 @@
 # An unseen giant planet near the 3:1 and 2:1 resonances shapes the large transit-timing variations of Kepler-603 b and c
 
-*Draft v2, 10 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
-papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). The MCMC numbers in
-Sect. 4 are preliminary: the run used a wrong stellar-density prior (see Sect. 4) and must be repeated.*
+*Draft v3, 11 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
+papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). Sect. 4–5 use the MCMC
+rerun with the corrected stellar-density prior (300 000 steps); it agrees with the first run, but neither chain is
+formally converged (Sect. 4).*
 
 ## Abstract
 
@@ -12,13 +13,14 @@ catalogue ephemeris by the end of the Kepler mission), one of the strongest tran
 Kepler planets; c shows an arc of the same shape and phase with a ~1.5-h range. No planet pair is near a first-order
 resonance (P_c/P_b = 6.07, P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57
 transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations and an MCMC, and
-filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.04 d and
-m sin i ≈ 1.35 M_J (for M* = 1.24 M☉), near the 3:1 resonance with b and the 2:1 resonance with c, with e_b ≈ 0.2.
+filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.03 d and
+m sin i ≈ 1.3 (1.0–1.6) M_J (for M* = 1.24 M☉), near the 3:1 resonance with b and the 2:1 resonance with c, with e_b ≈ 0.2.
 A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b. The preferred
 system is formally chaotic but survives at least 5.8 Myr of direct integration. Stacking the transits at their
 measured times and correcting for the ~9% of Kepler-band light from the stellar companion at 0.085″ (Sullivan et al.
 2024) gives R_b = 4.3–4.6 R⊕ and R_c = 9.7–10.4 R⊕ (the archive default for b is 2.65 R⊕). The model predicts a
-stellar reflex velocity of ~59 m/s with a 62.8-d period and transits of c 1–2 d after the linear ephemeris (±1.2 d).
+stellar reflex velocity of ~57 m/s (47–70) with a 62.8-d period and the next transits of c ~1 d after the linear
+ephemeris (68% range −0.7 to +2.5 d in 2027).
 
 ## 1. Introduction
 
@@ -118,50 +120,58 @@ MEGNO over 10⁵ orbits of b (REBOUND, Rein & Liu 2012; WHFast, Rein & Tamayo 20
 | X near 42 d (2:1 with b) | 194–212 | ≥ 2.2 or unstable |
 | other periods 8–110 d | ≥ 200 | mostly unstable |
 
-**MCMC (preliminary).** emcee (Foreman-Mackey et al. 2013); 64 walkers, 122 000 steps, first half discarded; a free
-scaling f of the timing errors; a prior linking the circular-orbit density from b's transit (0.353 ρ☉) to the stellar
-density through ((1 + e sin ω)/√(1 − e²))³. **That prior was set to 1.0 ± 0.22 by mistake** (the isochrone density of
-Fulton & Petigura, 0.35, is in g cm⁻³, i.e. 0.25 ρ☉); the right value is ~1.2–1.4 (0.30 ρ☉ from c, 0.25 from the
-isochrones). The MCMC wanted e_b = 0.196 and ω ≈ 32°, which gives 1.44, so the prior pulled against the data; the
-"tension" between e_b and b's transit duration in our earlier analysis is this error. The run must be repeated; the
-numbers below are indicative.
+**MCMC.** emcee (Foreman-Mackey et al. 2013); 64 walkers; a free scaling f of the timing errors; a prior linking the
+circular-orbit density from b's transit (0.353 ρ☉) to the stellar density through ((1 + e sin ω)/√(1 − e²))³. A first
+run (122 000 steps) set this ratio to 1.0 ± 0.22 by mistake (the isochrone density of Fulton & Petigura, 0.35, is in
+g cm⁻³, i.e. 0.25 ρ☉). The rerun uses 1.2 ± 0.25 (0.30 ρ☉ from c, 0.25 from the isochrones), starts from the end of the
+first chain and runs 300 000 steps; the second half is kept. The two runs agree to well within the errors (e_b = 0.196 in
+both), so e_b is set by the data, not the prior; the implied ratio, 1.44, is within 1σ of the corrected prior. The
+earlier "tension" between e_b and b's transit duration came from the wrong density.
 
-| Parameter (M* = 1.1 M☉) | Median (68%) | Stable subset (71 of 400) |
+| Parameter (M* = 1.1 M☉) | Median (68%) | Regular subset (85 of 400) |
 |---|---|---|
-| P_X | 62.82 ± 0.04 d | 62.80 ± 0.04 |
-| m_X sin i | 1.20 (0.97–1.41) M_J | 1.13 (0.97–1.39) |
+| P_X | 62.82 ± 0.03 d | 62.80 (62.78–62.83) |
+| m_X sin i | 1.15 (0.93–1.42) M_J | 1.09 (0.98–1.26) |
 | e_X | 0.013 ± 0.003 | 0.012 |
-| e_b, ω_b | 0.196 ± 0.017, ~32° | 0.195 |
-| e_c | 0.011 ± 0.006 | — |
-| m_b | 16 (7–31) M⊕ (prior-dominated) | 11 (5–17) |
-| m_c | 105 (68–143) M⊕ | 90 (68–117) |
-| f | 1.68 (1.52–1.87) | — |
-| K from X | 57 (48–66) m/s | 54 (46–67) |
+| e_b, ω_b | 0.196 ± 0.02, 33° ± 8° | 0.196 |
+| e_c | 0.009 (0.003–0.018) | — |
+| m_b | 15 (5–33) M⊕ (prior-dominated) | 9 (5–15) |
+| m_c | 103 (69–136) M⊕ | 79 (66–107) |
+| f | 1.64 (1.49–1.80) | — |
+| K from X | 55 (45–67) m/s | 52 (47–60) |
 
-For M* = 1.24 M☉: m_X ≈ 1.35 M_J and K ≈ 59 m/s (K ∝ M*^{1/3}). The autocorrelation time (~6700 steps) keeps growing,
-so the chain is not formally converged (~580 independent samples). The timing errors are underestimated by ~1.7×
-(red noise, spots, or the neglected d).
+For M* = 1.24 M☉: m_X ≈ 1.30 (1.04–1.60) M_J and K ≈ 57 (47–70) m/s (masses ∝ M*, K ∝ M*^{1/3}). The chain is not
+formally converged: acceptance is 2%, and the autocorrelation time keeps growing with the chain (32 700 steps at the
+end), because the likelihood of this chaotic system is rugged (a differential-evolution sampler accepted no
+proposals: a step of a tenth of the distance between two good walkers worsens ln L by tens). The agreement of two
+independent runs with different priors is our main evidence that the quoted ranges are realistic; they should be
+read as the region of good, roughly equally likely fits rather than as formal credible intervals. The timing errors
+are underestimated by ~1.6× (red noise, spots, or the neglected d).
 
-**Stability.** 18% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction falls from 33%
-for m_b = 1–5 M⊕ to 5% for 20–60 M⊕. Direct integrations of the best solution (stopped at a b–X approach closer than
+**Stability.** 21% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction is 32–45% for
+m_b = 1–20 M⊕ and 2% for 20–60 M⊕. [Long integrations of 16 regular and 16 chaotic posterior samples (5.8 Myr each)
+running: `scripts/kepler603_longterm_posterior.py`.] Direct integrations of the best solution (stopped at a b–X approach closer than
 3 mutual Hill radii or an ejection) survive 0.58 Myr for m_b = 3 and 8 M⊕ and 5.8 Myr for 15 and 25 M⊕; semi-major
 axes vary by 2–4%, eccentricities wander up to 0.3 (b), 0.08 (X), 0.09 (c). The system is chaotic but long-lived;
 Gyr stability is not demonstrated.
 
 ## 5. Predictions
 
-1. **Radial velocities:** K ≈ 59 m/s (48–66 for M* = 1.1) with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
+1. **Radial velocities:** K ≈ 57 m/s (47–70) for M* = 1.24 M☉ with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
    V ≈ 15 this is within reach of HARPS-N or HIRES in one season. Existing APOGEE RVs (25 visits over 263 d, Cañas
    et al. 2023; DR17 scatter 0.25 km/s, errors 0.12 km/s) are too imprecise to test it. The companion (~9% of the optical light) slightly
    lowers the measured K.
-2. **Transits of c** (BKJD = BJD_TDB − 2454833; preliminary MCMC median and 68% range; Figure 4, `fig4_forecast.pdf`):
+2. **Transits of c** (BKJD = BJD_TDB − 2454833; MCMC median and 68% range; Figure 4, `fig4_forecast_v2.pdf`):
 
-| Date (≈) | Linear ephemeris | N-body |
-|---|---|---|
-| 2027-03-12 | 6641.96 | 6643.24 (6641.94–6644.44) |
-| 2027-07-17 | 6769.87 | 6771.01 (6769.69–6772.24) |
-| 2027-11-22 | 6897.78 | 6898.77 (6897.39–6900.01) |
-| 2028-03-29 | 7025.69 | 7026.50 (7025.14–7027.74) |
+| Date (≈) | Linear ephemeris | N-body, all samples | N-body, regular samples |
+|---|---|---|---|
+| 2027-03-11 | 6641.96 | 6643.16 (6641.26–6644.50) | 6643.86 (6642.23–6644.97) |
+| 2027-07-17 | 6769.87 | 6770.91 (6769.04–6772.30) | 6771.71 (6770.07–6772.78) |
+| 2027-11-22 | 6897.78 | 6898.67 (6896.77–6900.09) | 6899.50 (6897.90–6900.58) |
+| 2028-03-28 | 7025.69 | 7026.42 (7024.47–7027.87) | 7027.28 (7025.73–7028.38) |
+
+   The model puts the transits ~1 d (regular samples ~1.7 d) after the linear ephemeris, but the 68% ranges span
+   ~3 d, so an observing window should cover about −1 to +3 d.
 
    0.39% deep, 14.6 h long; one new time would shrink the model sharply.
 3. TESS (sectors 74, 75, 81, 82; 2-min cadence) covers one transit of c (sector 74) at ~2000 ppm noise per transit
@@ -170,9 +180,9 @@ Gyr stability is not demonstrated.
 
 ## 6. Conclusions
 
-The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.35 M_J planet at 62.8 d near the 3:1 and
+The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.3 M_J planet at 62.8 d near the 3:1 and
 2:1 resonances with b and c. b is a ~4.5 R⊕ sub-Saturn on an eccentric orbit, c a ~10 R⊕ giant. The solution is
-testable with RVs (~59 m/s) and with one new transit of c.
+testable with RVs (~57 m/s) and with one new transit of c.
 
 ## Reproducibility
 
@@ -213,10 +223,10 @@ Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-
 
 ## To do before submission
 
-- Rerun the MCMC with the corrected density prior (or the density of c), M* = 1.24 M☉, and a sampler that converges
-  (parallel tempering or a resonant-angle parametrisation); update Sect. 4–5.
+- Done 11 Dec: MCMC rerun with the corrected density prior (300 000 steps), Sect. 4–5 updated. Still open: a sampler
+  that converges on this rugged likelihood (parallel tempering or a resonant-angle parametrisation).
 - Read Sullivan et al. 2024 for KOI-564 specifically (their SED fit) and an ADS full-text search for "KOI-564"/"Kepler-603".
 - Group timing of d and whether it matters dynamically.
 - Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).
-- Figures 1–4 drafted (`scripts/kepler603_figures.py`); redraw Fig. 4 from the corrected MCMC (`--tag _v2`); add a posterior corner plot.
+- Figures 1–4 drafted (`scripts/kepler603_figures.py`); Fig. 4 redrawn from the corrected MCMC (`fig4_forecast_v2`); add a posterior corner plot.
 - Venue: AJ / MNRAS paper, or RNAAS for the prediction alone.
