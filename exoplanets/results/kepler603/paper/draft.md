@@ -14,7 +14,7 @@ catalogue ephemeris by the end of the Kepler mission), one of the strongest tran
 Kepler planets; c shows an arc of the same shape and phase with a ~1.5-h range. No planet pair is near a first-order
 resonance (P_c/P_b = 6.07, P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57
 transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations and an MCMC, and
-filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.03 d and
+filter the solutions by dynamical stability. The data prefer an unseen planet X with P ≈ 62.85 d (62.77–62.92) and
 m sin i ≈ 1.25 M_J (68% range 0.9–1.7, 95% range 0.5–2.1 M_J, for M* = 1.24 M☉), near the 3:1 resonance with b and
 the 2:1 resonance with c, with e_b ≈ 0.2 (up to ~0.3 for the lightest X). A global nested-sampling search finds only
 worse-fitting families with e_b = 0.4–0.8 and a 20–50 M⊕ perturber, and 21 of the 24 such systems we integrated break
@@ -162,7 +162,7 @@ starts from the previous one, so the curve is an upper envelope of the true prof
 two scans and convert Δχ² with the error factor f = 1.64 (Δχ²/f² = 1 and 4 for 68% and 95%). The minimum
 (χ² = 152.3) is the MCMC solution, m_X = 353 M⊕ for M* = 1.1 M☉, i.e. 1.25 M_J for M* = 1.24 M☉, with e_b = 0.20 and
 √e_b cos ω_b = 0.38–0.40, just inside the old bound. The 68% range is 0.91–1.71 M_J and the 95% range 0.50–2.14 M_J
-(M* = 1.24 M☉). Along the low-mass side e_b grows (0.23 at 0.85 M_J, 0.29 at 0.47 M_J, 0.34 at 0.31 M_J, M* = 1.1 M☉)
+(M* = 1.24 M☉); P_X stays within 62.77–62.92 d over the 68% range (the MCMC's ±0.03 d is too narrow). Along the low-mass side e_b grows (0.23 at 0.85 M_J, 0.29 at 0.47 M_J, 0.34 at 0.31 M_J, M* = 1.1 M☉)
 while ω_b turns from 26° to 13° and P_X moves from 62.85 to 62.97 d. This is the same ridge as the m_X–e_b correlation
 of Fig. 5 (r = −0.91), continued past the bound; the "e_b ≈ 0.32, 0.63 M_J" family of the planet-d test lies on it
 at Δχ²/f² ≈ 2. Below ~80 M⊕ the optimiser jumps to e_b = 0.56–0.67 and Δχ²/f² ≥ 5.5. Most profile points away
