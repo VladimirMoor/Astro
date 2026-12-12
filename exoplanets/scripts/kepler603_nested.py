@@ -4,6 +4,7 @@ replacement for the emcee run of kepler603_mcmc.py (tag _v2).
     .venv/bin/python scripts/kepler603_nested.py run [--nlive 1500 --workers 8] [--resume]
     .venv/bin/python scripts/kepler603_nested.py test           # short timing run
     .venv/bin/python scripts/kepler603_nested.py analyse
+    K603_PX_LO=63.4 K603_NS_TAG=_v3hi .venv/bin/python scripts/kepler603_nested.py run --slices 40   # one mode
 
 Why not emcee: the posterior is a thin, strongly curved surface. Along the straight line between two
 walkers of the v2 chain ln L falls from -63 to -449 and comes back, so stretch and differential-evolution
@@ -43,8 +44,13 @@ DENSITY_RATIO, DENSITY_ERR = 1.2, 0.25
 LO, HI = mc.LO.copy(), mc.HI.copy()
 LO[[2, 3]], HI[[2, 3]] = -0.8, 0.8
 LO[1], HI[1] = mc.START[1] - 0.5 * mc.START[0], mc.START[1] + 0.5 * mc.START[0]
+# K603_PX_LO/K603_PX_HI restrict the period of X to one mode (read from the environment so that the spawned
+# workers see the same box); K603_NS_TAG names the output files.
+LO[10] = float(os.environ.get("K603_PX_LO", LO[10]))
+HI[10] = float(os.environ.get("K603_PX_HI", HI[10]))
 WIDTH = HI - LO
-CHECKPOINT = OUT / "nested_v3.save"
+TAG = os.environ.get("K603_NS_TAG", "_v3")
+CHECKPOINT = OUT / f"nested{TAG}.save"
 
 
 def prior_transform(u):
@@ -63,7 +69,7 @@ def loglike(theta):
     return float(lp - 0.5 * np.sum(r**2) * np.exp(-2 * ln_f) - len(r) * ln_f)
 
 
-def run(nlive, workers, resume, maxiter=None, dlogz=0.5, checkpoint=CHECKPOINT):
+def run(nlive, workers, resume, maxiter=None, dlogz=0.5, checkpoint=CHECKPOINT, seed=11, slices=None):
     import dynesty
     from dynesty.pool import Pool
     t0 = time.time()
@@ -74,7 +80,7 @@ def run(nlive, workers, resume, maxiter=None, dlogz=0.5, checkpoint=CHECKPOINT):
         else:
             sampler = dynesty.NestedSampler(pool.loglike, pool.prior_transform, len(NAMES), nlive=nlive,
                                             bound="multi", sample="rslice", pool=pool, queue_size=workers,
-                                            rstate=np.random.default_rng(11))
+                                            slices=slices, rstate=np.random.default_rng(seed))
             sampler.run_nested(dlogz=dlogz, maxiter=maxiter, checkpoint_file=str(checkpoint),
                                checkpoint_every=600)
     res = sampler.results
@@ -98,7 +104,7 @@ def analyse():
     df = pd.DataFrame(samples, columns=NAMES)
     for k, v in derived(samples.T).items():
         df[k] = v
-    df.to_csv(OUT / "nested_samples_v3.csv", index=False)
+    df.to_csv(OUT / f"nested_samples{TAG}.csv", index=False)
     q = df.quantile([0.16, 0.5, 0.84]).T
     print(q.round(5).to_string())
     ess = float(np.exp(-np.sum(np.exp(res.logwt - res.logz[-1]) * (res.logwt - res.logz[-1]))))
@@ -107,8 +113,9 @@ def analyse():
                "kish_ess": ess, "max_loglike": float(res.logl.max()),
                "theta_max": dict(zip(NAMES, map(float, res.samples[np.argmax(res.logl)]))),
                "posterior": {k: list(map(float, q.loc[k])) for k in q.index},
+               "P_X_range": [float(LO[10]), float(HI[10])], "slices": int(getattr(sampler, "slices", 0) or 0),
                "frac_secw_b_above_0.4": float((df.secw_b > 0.4).mean())}
-    (OUT / "nested_summary_v3.json").write_text(json.dumps(summary, indent=2))
+    (OUT / f"nested_summary{TAG}.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps({k: v for k, v in summary.items() if k != "posterior"}, indent=2))
 
 
@@ -118,9 +125,12 @@ if __name__ == "__main__":
     parser.add_argument("--nlive", type=int, default=1500)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--seed", type=int, default=11)
+    parser.add_argument("--slices", type=int, default=None, help="random slices per proposal (dynesty default 3 + ndim)")
     args = parser.parse_args()
     if args.step == "run":
-        run(args.nlive, args.workers, args.resume)
+        print(f"tag {TAG}, P_X in [{LO[10]:.3f}, {HI[10]:.3f}], seed {args.seed}, slices {args.slices}", flush=True)
+        run(args.nlive, args.workers, args.resume, seed=args.seed, slices=args.slices)
     elif args.step == "test":
         run(200, args.workers, False, maxiter=1500, checkpoint=OUT / "nested_test.save")
     else:

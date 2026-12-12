@@ -1,9 +1,10 @@
 # An unseen giant planet near the 3:1 and 2:1 resonances shapes the large transit-timing variations of Kepler-603 b and c
 
-*Draft v3, 11 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
+*Draft v4, 12 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
 papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). Sect. 4–5 use the MCMC
-rerun with the corrected stellar-density prior (300 000 steps); it agrees with the first run, but neither chain is
-formally converged (Sect. 4).*
+rerun with the corrected stellar-density prior (300 000 steps), which is not formally converged and was truncated by
+a prior bound on the eccentricity of b; the mass range of X now comes from a profile likelihood without that bound,
+and a global nested-sampling search was added (Sect. 4).*
 
 ## Abstract
 
@@ -14,9 +15,12 @@ Kepler planets; c shows an arc of the same shape and phase with a ~1.5-h range. 
 resonance (P_c/P_b = 6.07, P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57
 transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations and an MCMC, and
 filter the solutions by dynamical stability. The data prefer an unseen planet X with P = 62.82 ± 0.03 d and
-m sin i ≈ 1.3 (1.0–1.6) M_J (for M* = 1.24 M☉), near the 3:1 resonance with b and the 2:1 resonance with c, with e_b ≈ 0.2.
+m sin i ≈ 1.25 M_J (68% range 0.9–1.7, 95% range 0.5–2.1 M_J, for M* = 1.24 M☉), near the 3:1 resonance with b and
+the 2:1 resonance with c, with e_b ≈ 0.2 (up to ~0.3 for the lightest X). A global nested-sampling search finds only
+worse-fitting families with e_b = 0.4–0.8 and a 20–50 M⊕ perturber, and 21 of the 24 such systems we integrated break
+up within 12 000 yr (the other three are strongly chaotic).
 A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b. The preferred
-system is formally chaotic, but all 32 posterior samples we integrated survive 5.8 Myr. Stacking the transits at their
+system is formally chaotic, but all 32 MCMC samples we integrated survive 5.8 Myr. Stacking the transits at their
 measured times and correcting for the ~9% of Kepler-band light from the stellar companion at 0.085″ (Sullivan et al.
 2024) gives R_b = 4.3–4.6 R⊕ and R_c = 9.7–10.4 R⊕ (the archive default for b is 2.65 R⊕). The model predicts a
 stellar reflex velocity of ~57 m/s (47–70) with a 62.8-d period and the next transits of c ~1 d after the linear
@@ -143,13 +147,47 @@ earlier "tension" between e_b and b's transit duration came from the wrong densi
 
 For M* = 1.24 M☉: m_X ≈ 1.30 (1.04–1.60) M_J and K ≈ 57 (47–70) m/s (masses ∝ M*, K ∝ M*^{1/3}). The chain is not
 formally converged: acceptance is 2%, and the autocorrelation time keeps growing with the chain (32 700 steps at the
-end), because the likelihood of this chaotic system is rugged (a differential-evolution sampler accepted no
-proposals: a step of a tenth of the distance between two good walkers worsens ln L by tens). The agreement of two
-independent runs with different priors is our main evidence that the quoted ranges are realistic; they should be
-read as the region of good, roughly equally likely fits rather than as formal credible intervals. Figure 5 (`fig5_corner.pdf`, `scripts/kepler603_corner.py`) shows the posterior. The main degeneracy is between the mass of X and the eccentricity of b (r = −0.91): a heavier X needs a less eccentric b. The mass of c correlates with P_X and e_X (r = 0.72 and 0.75). The lumpy contours reflect the incomplete mixing. The timing errors
+end). The likelihood is smooth on small scales but the good region is a thin, strongly curved surface: on the straight
+line between two good walkers ln L falls from −63 to −449 and recovers, so the straight-line proposals of the stretch
+and differential-evolution moves are almost always rejected (the latter accepted none). The chain is also truncated:
+it used a uniform prior on √e cos ω and √e sin ω within ±0.4, and a quarter of the samples have √e_b cos ω_b > 0.39.
+The table above is therefore too narrow towards low m_X and high e_b; the profile likelihood below replaces it for
+the mass of X. Figure 5 (`fig5_corner.pdf`, `scripts/kepler603_corner.py`) shows the posterior. The main degeneracy is between the mass of X and the eccentricity of b (r = −0.91): a heavier X needs a less eccentric b. The mass of c correlates with P_X and e_X (r = 0.72 and 0.75). The lumpy contours reflect the incomplete mixing. The timing errors
 are underestimated by ~1.6× (red noise or spots; the neglected d is not the cause, see below).
 
-**Planet d.** The model leaves out d (6.21 d, ~2 R⊕). Adding it on a circular, coplanar orbit with 2–15 M⊕ (`scripts/kepler603_planet_d.py`, `planet_d_test.json`) and refitting b, c and X with the MCMC likelihood (density prior included) changes χ² by less than 0.6 and leaves the solution in place (P_X = 62.85–62.88 d, m_X = 1.11–1.18 M_J for M* = 1.1 M☉, e_b = 0.19–0.22), also when the fit starts from a different family (e_b ≈ 0.32, m_X ≈ 0.63 M_J) that appears only when a straight line per planet is removed on top of the free periods. The TTVs that b, c and X induce on d are ~0.8 min (semi-amplitude), far below what grouped timing of the 210-ppm transits of d can reach.
+**Profile likelihood of the mass of X.** We fixed m_X on a grid of 30–700 M⊕ (and, separately, √e_b cos ω_b on
+0.24–0.70) and re-optimised the other 14 parameters with the MCMC likelihood at f = 1 plus the density prior, with
+√e_b cos ω_b and √e_b sin ω_b free within ±0.8 (`scripts/kepler603_profile.py`, `profile_summary.json`). Each step
+starts from the previous one, so the curve is an upper envelope of the true profile; we use the lower envelope of the
+two scans and convert Δχ² with the error factor f = 1.64 (Δχ²/f² = 1 and 4 for 68% and 95%). The minimum
+(χ² = 152.3) is the MCMC solution, m_X = 353 M⊕ for M* = 1.1 M☉, i.e. 1.25 M_J for M* = 1.24 M☉, with e_b = 0.20 and
+√e_b cos ω_b = 0.38–0.40, just inside the old bound. The 68% range is 0.91–1.71 M_J and the 95% range 0.50–2.14 M_J
+(M* = 1.24 M☉). Along the low-mass side e_b grows (0.23 at 0.85 M_J, 0.29 at 0.47 M_J, 0.34 at 0.31 M_J, M* = 1.1 M☉)
+while ω_b turns from 26° to 13° and P_X moves from 62.85 to 62.97 d. This is the same ridge as the m_X–e_b correlation
+of Fig. 5 (r = −0.91), continued past the bound; the "e_b ≈ 0.32, 0.63 M_J" family of the planet-d test lies on it
+at Δχ²/f² ≈ 2. Below ~80 M⊕ the optimiser jumps to e_b = 0.56–0.67 and Δχ²/f² ≥ 5.5. Most profile points away
+from the minimum are chaotic (MEGNO 90–270 over ~6000 yr), as are about four in five MCMC samples (below).
+The RV semi-amplitude scales with m_X, so the 68% range of K becomes ~40–75 m/s.
+
+**Global search with nested sampling.** To look for solutions outside the region the MCMC started from, we ran
+dynesty (Speagle 2020; random-slice sampling, 1500 live points) with the same likelihood, √e_b cos ω_b and √e_b sin ω_b
+within ±0.8, and T0_b within one period (`scripts/kepler603_nested.py`). Three runs (the full P_X range of the MCMC,
+60.96–64.73 d, and its two halves split at 63.4 d; 16–32 million likelihood calls each) found three eccentric families
+that the MCMC could not reach: e_b ≈ 0.62, ω_b ≈ −15°, m_X ≈ 34 M⊕ at P_X = 64.0 d (best ln L = −69.3); e_b ≈ 0.69,
+ω_b ≈ −154°, m_X ≈ 27 M⊕ at 64.1 d (−74.4); and e_b ≈ 0.42, ω_b ≈ 5°, m_X ≈ 47 M⊕ at 62.9 d (−80.5). All fit worse
+than the MCMC solution (ln L = −60.9) and need larger error factors (f = 2.1–3.0). None of the three runs found the
+MCMC solution itself, although it lies inside their prior: its peak is too thin for 1500 live points in 16
+dimensions, so the nested-sampling evidences (ln Z = −163.3, −142.9, −171.0) do not measure the relative weight of
+the families and we do not use them. Instead we integrated 8 random samples of each eccentric family with IAS15
+(Rein & Spiegel 2015) for up to 10⁵ yr, stopping when a planet passes 10 au, reaches e > 0.95 or changes its
+semi-major axis by more than 20% (`scripts/kepler603_highe_stability.py`). All 16 samples of the two families at 64 d break up within 400–12 000 yr
+(c is pumped to e = 0.3–0.96, b's orbit changes, or a planet is ejected). Of the e_b ≈ 0.42 family at 62.9 d, 5 of 8
+break up within 2700–11 000 yr and 3 survive 10⁵ yr with MEGNO ≈ 3100–3900. The two 64-d families are therefore not
+viable; the 62.9-d one is not excluded by stability alone, but it fits much worse (Δln L = 19.6, with errors inflated
+3.0× instead of 1.6×). The low-eccentricity MCMC solution remains the best fit and the only family whose samples are
+known to survive for Myr.
+
+**Planet d.** The model leaves out d (6.21 d, ~2 R⊕). Adding it on a circular, coplanar orbit with 2–15 M⊕ (`scripts/kepler603_planet_d.py`, `planet_d_test.json`) and refitting b, c and X with the MCMC likelihood (density prior included) changes χ² by less than 0.6 and leaves the solution in place (P_X = 62.85–62.88 d, m_X = 1.11–1.18 M_J for M* = 1.1 M☉, e_b = 0.19–0.22), also when the fit starts from a different family (e_b ≈ 0.32, m_X ≈ 0.63 M_J) that appears as a separate minimum only when a straight line per planet is removed on top of the free periods (with the MCMC likelihood it is a point on the m_X–e_b ridge, see the profile above). The TTVs that b, c and X induce on d are ~0.8 min (semi-amplitude), far below what grouped timing of the 210-ppm transits of d can reach.
 
 **Stability.** 21% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction is 32–45% for
 m_b = 1–20 M⊕ and 2% for 20–60 M⊕. Chaos does not mean break-up: we integrated 16 regular and 16 chaotic
@@ -161,7 +199,7 @@ the posterior; Gyr stability is not demonstrated.
 
 ## 5. Predictions
 
-1. **Radial velocities:** K ≈ 57 m/s (47–70) for M* = 1.24 M☉ with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
+1. **Radial velocities:** K ≈ 55 m/s (68% range ~40–75 from the mass profile) for M* = 1.24 M☉ with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
    V ≈ 15 this is within reach of HARPS-N or HIRES in one season. Existing APOGEE RVs (25 visits over 263 d, Cañas
    et al. 2023; DR17 scatter 0.25 km/s, errors 0.12 km/s) are too imprecise to test it. The companion (~9% of the optical light) slightly
    lowers the measured K.
@@ -175,7 +213,8 @@ the posterior; Gyr stability is not demonstrated.
 | 2028-03-28 | 7025.69 | 7026.42 (7024.47–7027.87) | 7027.28 (7025.73–7028.38) |
 
    The model puts the transits ~1 d (regular samples ~1.7 d) after the linear ephemeris, but the 68% ranges span
-   ~3 d, so an observing window should cover about −1 to +3 d.
+   ~3 d, so an observing window should cover about −1 to +3 d. These ranges come from the truncated MCMC and are
+   likely somewhat too narrow (lighter X with more eccentric b are missing).
 
    0.39% deep, 14.6 h long; one new time would shrink the model sharply.
 3. TESS (sectors 74, 75, 81, 82; 2-min cadence) covers one transit of c (sector 74) at ~2000 ppm noise per transit
@@ -184,14 +223,15 @@ the posterior; Gyr stability is not demonstrated.
 
 ## 6. Conclusions
 
-The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.3 M_J planet at 62.8 d near the 3:1 and
+The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.25 M_J (0.9–1.7 M_J) planet at 62.8 d near the 3:1 and
 2:1 resonances with b and c. b is a ~4.5 R⊕ sub-Saturn on an eccentric orbit, c a ~10 R⊕ giant. The solution is
 testable with RVs (~57 m/s) and with one new transit of c.
 
 ## Reproducibility
 
 Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler603_dynamics.py`,
-`kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_inclination.py`, `kepler603_longterm.py`, `kepler603_longterm_posterior.py`,
+`kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_corner.py`, `kepler603_planet_d.py`, `kepler603_profile.py`,
+`kepler603_nested.py`, `kepler603_highe_stability.py`, `kepler603_inclination.py`, `kepler603_longterm.py`, `kepler603_longterm_posterior.py`,
 `results/kepler603/tess_c_scan.py`. Numbers: `results/kepler603/REPORT.md`, `mcmc_summary.json`, `dynamics_solutions.csv`.
 
 ## References (checked 10 Dec 2026)
@@ -218,7 +258,9 @@ Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler
 - Ofir, A., & Dreizler, S. 2013, A&A, 555, A58 (arXiv:1206.5347)
 - Ofir, A., et al. 2018, ApJS, 234, 9 (arXiv:1710.10930)
 - Rein, H., & Liu, S.-F. 2012, A&A, 537, A128 (arXiv:1110.4876)
+- Rein, H., & Spiegel, D. S. 2015, MNRAS, 446, 1424 (arXiv:1409.4779)
 - Rein, H., & Tamayo, D. 2015, MNRAS, 452, 376 (arXiv:1506.01084)
+- Speagle, J. S. 2020, MNRAS, 493, 3132 (arXiv:1904.02180)
 - Steffen, J. H., et al. 2012, ApJ, 756, 186 (arXiv:1201.1873)
 - Sullivan, K., et al. 2024, AJ, 168, 129 (arXiv:2406.17648), "Revising Properties of Planet–Host Binary Systems. IV."
 - Wu, D.-H., Rice, M., & Wang, S. 2023, AJ, 165, 171 (arXiv:2302.12778)
@@ -227,8 +269,12 @@ Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-
 
 ## To do before submission
 
-- Done 11 Dec: MCMC rerun with the corrected density prior (300 000 steps), Sect. 4–5 updated. Still open: a sampler
-  that converges on this rugged likelihood (parallel tempering or a resonant-angle parametrisation).
+- Done 11 Dec: MCMC rerun with the corrected density prior (300 000 steps), Sect. 4–5 updated.
+- Done 12 Dec: nested sampling (3 runs) finds only eccentric, worse-fitting, mostly short-lived families; it misses the thin
+  best-fit peak, so it cannot give a converged posterior either. The MCMC was truncated at √e_b cos ω_b = 0.4; the mass
+  of X now comes from a profile likelihood (68% 0.91–1.71 M_J). Still open: a posterior sampler that follows the
+  curved m_X–e_b ridge (e.g. a reparametrisation along it, or an MCMC restarted with the ±0.8 bound and local
+  proposals), and the c forecast and Fig. 5 from that posterior.
 - Done 11 Dec: Sullivan et al. 2024 numbers for KOI-564 read from their VizieR tables (J/AJ/168/129: sample, table3, table5) and added to Sect. 3. Still open: an ADS full-text search for "KOI-564"/"Kepler-603".
 - Done 11 Dec: planet d (2–15 M⊕) does not change the solution (Δχ² < 0.6); its own TTVs (~0.8 min) are unmeasurable.
 - Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).

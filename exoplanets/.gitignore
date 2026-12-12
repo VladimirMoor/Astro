@@ -75,3 +75,9 @@ results/kepler603/*.log
 results/fp_ss_shallow/*/*.log
 results/kepler603/*.npz
 results/fp_ss_shallow/*/mcmc_chain.npz
+# Kepler-603 nested sampling: checkpoints, progress bars, full equal-weight samples (5k thinned copies are kept)
+results/kepler603/nested_*.save
+results/kepler603/nested_*.progress
+results/kepler603/nested_samples_v3.csv
+results/kepler603/nested_samples_v3hi.csv
+results/kepler603/nested_samples_v3lo.csv
