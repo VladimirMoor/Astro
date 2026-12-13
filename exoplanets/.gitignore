@@ -81,3 +81,5 @@ results/kepler603/nested_*.progress
 results/kepler603/nested_samples_v3.csv
 results/kepler603/nested_samples_v3hi.csv
 results/kepler603/nested_samples_v3lo.csv
+results/kepler603/ridge_chain_*.npz
+results/kepler603/ridge_*.log

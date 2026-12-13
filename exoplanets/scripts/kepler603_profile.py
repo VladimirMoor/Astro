@@ -3,6 +3,7 @@
 
     .venv/bin/python scripts/kepler603_profile.py mX down|up     # writes profile_mX_<dir>.json
     .venv/bin/python scripts/kepler603_profile.py secw            # writes profile_secw_b.json
+    .venv/bin/python scripts/kepler603_profile.py branch          # m_X 80-240 re-fitted from the other branch
     .venv/bin/python scripts/kepler603_profile.py summary         # intervals from the lower envelope
 
 Objective: chi^2 of all transit times with no per-planet line removed (the MCMC likelihood at f = 1) plus the
@@ -76,7 +77,7 @@ def profile(index, values, start):
 
 def summary():
     rows = []
-    for name in ("profile_mX_down.json", "profile_mX_up.json", "profile_secw_b.json"):
+    for name in ("profile_mX_down.json", "profile_mX_up.json", "profile_secw_b.json", "profile_mX_branch.json"):
         rows += json.loads((OUT / name).read_text())
     m = np.array([r["m_X"] for r in rows])
     chi2 = np.array([r["chi2"] for r in rows])
@@ -104,6 +105,18 @@ if __name__ == "__main__":
         d = sys.argv[2]
         rows = profile(14, GRIDS[d], best_v2())
         (OUT / f"profile_mX_{d}.json").write_text(json.dumps(rows, indent=1))
+    elif what == "branch":
+        # At m_X = 125-180 the m_X profile stayed on a low-e_b local optimum. Re-fit at fixed m_X from the points
+        # of the secw profile (e_b 0.27-0.51) and, for 80 and 100, from the m_X = 125 point: e_b 0.24-0.55.
+        prof = json.loads((OUT / "profile_secw_b.json").read_text())
+        down = json.loads((OUT / "profile_mX_down.json").read_text())
+        src = {240: (prof, 238), 210: (prof, 210), 180: (prof, 168), 150: (prof, 141), 125: (prof, 120),
+               100: (down, 125), 80: (down, 125)}
+        rows = []
+        for m in sorted(src):
+            r0 = min(src[m][0], key=lambda r: abs(r["m_X"] - src[m][1]))
+            rows += profile(14, [float(m)], np.array(r0["p"]))
+        (OUT / "profile_mX_branch.json").write_text(json.dumps(rows, indent=1))
     elif what == "secw":
         rows = profile(2, SECW["up"], best_v2()) + profile(2, SECW["down"], best_v2())
         (OUT / "profile_secw_b.json").write_text(json.dumps(rows, indent=1))

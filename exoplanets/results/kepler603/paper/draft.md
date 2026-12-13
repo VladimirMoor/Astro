@@ -1,10 +1,11 @@
 # An unseen giant planet near the 3:1 and 2:1 resonances shapes the large transit-timing variations of Kepler-603 b and c
 
-*Draft v4, 12 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
-papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). Sect. 4–5 use the MCMC
-rerun with the corrected stellar-density prior (300 000 steps), which is not formally converged and was truncated by
-a prior bound on the eccentricity of b; the mass range of X now comes from a profile likelihood without that bound,
-and a global nested-sampling search was added (Sect. 4).*
+*Draft v5, 13 December 2026. Authors: TBD. Prepared with Claude (AI agent). References checked against the
+papers, VizieR tables, Crossref and the arXiv API on 10 Dec 2026 (no ADS full-text search). Sect. 4–5 use a posterior
+sampled along the curved m_X–e_b ridge with a position-dependent Gauss–Newton Langevin sampler (11 chains × 300 000
+steps), which is not formally converged in its slowest directions; the mass range of X is quoted from the profile
+likelihood, which does not depend on mixing. The earlier emcee run, truncated by a prior bound on the eccentricity of
+b, and a global nested-sampling search are kept for comparison (Sect. 4).*
 
 ## Abstract
 
@@ -13,18 +14,20 @@ transits of b follow an arc of ~40 h peak-to-peak around the best linear ephemer
 catalogue ephemeris by the end of the Kepler mission), one of the strongest transit-timing variations (TTVs) among
 Kepler planets; c shows an arc of the same shape and phase with a ~1.5-h range. No planet pair is near a first-order
 resonance (P_c/P_b = 6.07, P_b/P_d = 3.39), so the perturber is not one of the transiting planets. We fit the 57
-transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations and an MCMC, and
-filter the solutions by dynamical stability. The data prefer an unseen planet X with P ≈ 62.85 d (62.77–62.92) and
-m sin i ≈ 1.25 M_J (68% range 0.9–1.7, 95% range 0.5–2.1 M_J, for M* = 1.24 M☉), near the 3:1 resonance with b and
-the 2:1 resonance with c, with e_b ≈ 0.2 (up to ~0.3 for the lightest X). A global nested-sampling search finds only
+transit times of b and 8 of c with an N-body model over a grid of 1840 starting configurations, a profile likelihood and a
+Markov chain that follows the curved posterior, and filter the solutions by dynamical stability. The data prefer an
+unseen planet X with P ≈ 62.85 d (62.77–62.94) and m sin i ≈ 1.25 M_J (profile likelihood: 68% range 0.9–1.7, 95%
+range 0.45–2.1 M_J, for M* = 1.24 M☉; posterior median 1.07 M_J), near the 3:1 resonance with b and the 2:1
+resonance with c, with e_b ≈ 0.2 (0.3–0.5 for the lightest X). A global nested-sampling search finds only
 worse-fitting families with e_b = 0.4–0.8 and a 20–50 M⊕ perturber, and 21 of the 24 such systems we integrated break
 up within 12 000 yr (the other three are strongly chaotic).
 A ~28 M⊕ planet at 31.7 d fits worse (Δχ² = 21) and becomes chaotic for any realistic mass of b. The preferred
-system is formally chaotic, but all 32 MCMC samples we integrated survive 5.8 Myr. Stacking the transits at their
+system is formally chaotic, but all 32 samples of the earlier MCMC that we integrated survive 5.8 Myr. Stacking the transits at their
 measured times and correcting for the ~9% of Kepler-band light from the stellar companion at 0.085″ (Sullivan et al.
 2024) gives R_b = 4.3–4.6 R⊕ and R_c = 9.7–10.4 R⊕ (the archive default for b is 2.65 R⊕). The model predicts a
-stellar reflex velocity of ~57 m/s (47–70) with a 62.8-d period and the next transits of c ~1 d after the linear
-ephemeris (68% range −0.7 to +2.5 d in 2027).
+stellar reflex velocity of ~45 m/s (68% range 27–65; ~55 m/s at the best fit) with a 62.8-d period and the next
+transits of c ~1.7 d after the linear ephemeris (68% range −1.6 to +4.1 d in 2027; −0.2 to +3.0 d for the dynamically
+regular samples).
 
 ## 1. Introduction
 
@@ -152,7 +155,7 @@ line between two good walkers ln L falls from −63 to −449 and recovers, so t
 and differential-evolution moves are almost always rejected (the latter accepted none). The chain is also truncated:
 it used a uniform prior on √e cos ω and √e sin ω within ±0.4, and a quarter of the samples have √e_b cos ω_b > 0.39.
 The table above is therefore too narrow towards low m_X and high e_b; the profile likelihood below replaces it for
-the mass of X. Figure 5 (`fig5_corner.pdf`, `scripts/kepler603_corner.py`) shows the posterior. The main degeneracy is between the mass of X and the eccentricity of b (r = −0.91): a heavier X needs a less eccentric b. The mass of c correlates with P_X and e_X (r = 0.72 and 0.75). The lumpy contours reflect the incomplete mixing. The timing errors
+the mass of X, and the ridge sampler below replaces it for the posterior. Its corner plot (`fig5_corner_v2.pdf`) shows the main degeneracy, between the mass of X and the eccentricity of b (r = −0.91): a heavier X needs a less eccentric b. The timing errors
 are underestimated by ~1.6× (red noise or spots; the neglected d is not the cause, see below).
 
 **Profile likelihood of the mass of X.** We fixed m_X on a grid of 30–700 M⊕ (and, separately, √e_b cos ω_b on
@@ -161,13 +164,60 @@ are underestimated by ~1.6× (red noise or spots; the neglected d is not the cau
 starts from the previous one, so the curve is an upper envelope of the true profile; we use the lower envelope of the
 two scans and convert Δχ² with the error factor f = 1.64 (Δχ²/f² = 1 and 4 for 68% and 95%). The minimum
 (χ² = 152.3) is the MCMC solution, m_X = 353 M⊕ for M* = 1.1 M☉, i.e. 1.25 M_J for M* = 1.24 M☉, with e_b = 0.20 and
-√e_b cos ω_b = 0.38–0.40, just inside the old bound. The 68% range is 0.91–1.71 M_J and the 95% range 0.50–2.14 M_J
-(M* = 1.24 M☉); P_X stays within 62.77–62.92 d over the 68% range (the MCMC's ±0.03 d is too narrow). Along the low-mass side e_b grows (0.23 at 0.85 M_J, 0.29 at 0.47 M_J, 0.34 at 0.31 M_J, M* = 1.1 M☉)
-while ω_b turns from 26° to 13° and P_X moves from 62.85 to 62.97 d. This is the same ridge as the m_X–e_b correlation
-of Fig. 5 (r = −0.91), continued past the bound; the "e_b ≈ 0.32, 0.63 M_J" family of the planet-d test lies on it
-at Δχ²/f² ≈ 2. Below ~80 M⊕ the optimiser jumps to e_b = 0.56–0.67 and Δχ²/f² ≥ 5.5. Most profile points away
+√e_b cos ω_b = 0.38–0.40, just inside the old bound. The 68% range is 0.91–1.71 M_J and the 95% range 0.45–2.14 M_J
+(M* = 1.24 M☉); P_X stays within 62.77–62.92 d over the 68% range (the MCMC's ±0.03 d is too narrow). Along the
+low-mass side e_b grows. The scan that steps down from the minimum gives e_b = 0.23 at 0.85 M_J and 0.29–0.34 at
+0.3–0.5 M_J (M* = 1.1 M☉), with ω_b turning from 26° to 13° and P_X moving from 62.85 to 62.97 d. Fits restarted at
+fixed m_X = 80–240 M⊕ from the eccentric side (`kepler603_profile.py branch`, `profile_mX_branch.json`) reach lower
+χ² below 180 M⊕, with more eccentric b: e_b = 0.34 at 180 M⊕, 0.42 at 150, 0.50 at 100–125 and 0.55 at 80 M⊕
+(M* = 1.1 M☉; all chaotic, MEGNO 170–250). The envelope uses the lower of the two, which moves the 95% lower bound
+from 0.50 to 0.45 M_J; the 68% range does not change. This is the m_X–e_b ridge of the posterior (Fig. 5), continued
+past the old bound; the "e_b ≈ 0.32, 0.63 M_J" family of the planet-d test lies on it at Δχ²/f² ≈ 2. Below ~80 M⊕
+the optimiser jumps to e_b = 0.56–0.67 and Δχ²/f² ≥ 5.5. Most profile points away
 from the minimum are chaotic (MEGNO 90–270 over ~6000 yr), as are about four in five MCMC samples (below).
 The RV semi-amplitude scales with m_X, so the 68% range of K becomes ~40–75 m/s.
+
+**Posterior along the ridge.** Neither emcee nor nested sampling (below) follows this ridge, so we sampled the
+posterior with a Metropolis-adjusted Langevin algorithm whose proposal uses a position-dependent metric (simplified
+manifold MALA; Girolami & Calderhead 2011; `scripts/kepler603_ridge.py`). The metric is the Gauss–Newton
+approximation to the Hessian of −ln p, JᵀJ/f² from a finite-difference Jacobian of the transit times plus the
+density-prior term and a small constant (0.01 in units of each parameter's single-axis width), recomputed at every
+step; the likelihood and priors are those of the nested-sampling runs (√e cos ω and √e sin ω of b within ±0.8, free f,
+density prior). A fixed proposal cannot work here: after scaling each parameter by its own width the Hessian still has
+a condition number of ~5×10⁷, and its five widest directions are 400–2800 times wider than the single-axis widths but
+bend within half that width (ln p falls by 10²–10⁴ along the straight line), so importance sampling from a mixture
+of Laplace approximations gave an effective sample size of ~1 from 10⁶ draws. Eleven chains, started from profile
+points spread over m_X = 80–620 M⊕ (M* = 1.1 M☉), ran 300 000 steps each (step size tuned to ~50% acceptance over the
+first 20%; first 75 000 steps discarded; acceptance 46%). The chains travel along the ridge: one went from 0.2 to
+2 M_J and onto the e_b > 0.4 side, so the eccentric low-mass solutions are joined to the main one rather than forming
+a separate mode. Mixing is still incomplete in the slowest directions. Split R̂ is 1.01–1.9 for 13 parameters but 2.2
+and 3.6 for √e_b cos ω_b and √e_b sin ω_b and 3.4 for T0_X: ω_b and the transit epoch of X trade against each other
+along an almost flat valley (r = −0.96; ω_b from 0° to 50° with T0_X shifted by ~5 d). The integrated autocorrelation
+times are 4000–155 000 steps, i.e. 16–670 effective samples per parameter. The pooled quantiles of m_X changed by less
+than 0.07 M_J between 100 000 and 300 000 steps, but the medians of single chains still range from 0.66 to 1.42 M_J.
+We therefore use this posterior for the shape of the degeneracies and for the forecasts, with that caveat, and quote
+the mass range from the profile.
+
+| Parameter (masses for M* = 1.24 M☉) | Median (68%) | Regular subset (42 of 400) |
+|---|---|---|
+| P_X | 62.86 (62.78–62.94) d | 62.79 (62.75–62.85) |
+| m_X sin i | 1.07 (0.62–1.48) M_J; 95%: 0.35–1.76 | 1.21 (0.76–1.49) |
+| e_X | 0.012 (0.005–0.027) | 0.009 (0.005–0.013) |
+| e_b, ω_b | 0.21 (0.18–0.27), 16° (0°–39°) | 0.20 (0.18–0.25), 27° (6°–50°) |
+| e_c | 0.023 (0.006–0.045) | 0.012 (0.003–0.026) |
+| m_b | 23 (8–46) M⊕ (prior-dominated) | 9 (5–19) |
+| m_c | 127 (58–244) M⊕ | 66 (42–116) |
+| f | 1.72 (1.57–1.91) | 1.75 (1.61–1.84) |
+| K from X | 45 (27–65) m/s | 53 (34–66) |
+
+The posterior median of m_X lies below the profile minimum (1.25 M_J) because the light end of the ridge is wider:
+for a lighter X, e_b, ω_b, P_X and m_c have more room, so that end carries more posterior volume at a slightly worse
+fit. 9% of the samples have m_X < 0.5 M_J (median e_b = 0.33 there) and 2.6% have e_b > 0.4; 70% have √e_b cos ω_b >
+0.4, i.e. outside the bound of the emcee run. Conversely, a heavy X (> 1.8 M_J) still fits (profile) but occupies a
+narrow region and gets little posterior weight. Figure 5 (`fig5_corner.pdf`, `scripts/kepler603_corner.py`) shows
+the posterior: m_X anticorrelates with e_b (r = −0.76) and with P_X (r = −0.49), and m_c correlates with P_X
+(r = 0.79). The dynamically regular samples prefer the heavier, less eccentric part of the ridge and a light b
+(m_b < 30 M⊕, see Stability), and their mass of X, 1.21 (0.76–1.49) M_J, is close to the profile.
 
 **Global search with nested sampling.** To look for solutions outside the region the MCMC started from, we ran
 dynesty (Speagle 2020; random-slice sampling, 1500 live points) with the same likelihood, √e_b cos ω_b and √e_b sin ω_b
@@ -189,34 +239,38 @@ known to survive for Myr.
 
 **Planet d.** The model leaves out d (6.21 d, ~2 R⊕). Adding it on a circular, coplanar orbit with 2–15 M⊕ (`scripts/kepler603_planet_d.py`, `planet_d_test.json`) and refitting b, c and X with the MCMC likelihood (density prior included) changes χ² by less than 0.6 and leaves the solution in place (P_X = 62.85–62.88 d, m_X = 1.11–1.18 M_J for M* = 1.1 M☉, e_b = 0.19–0.22), also when the fit starts from a different family (e_b ≈ 0.32, m_X ≈ 0.63 M_J) that appears as a separate minimum only when a straight line per planet is removed on top of the free periods (with the MCMC likelihood it is a point on the m_X–e_b ridge, see the profile above). The TTVs that b, c and X induce on d are ~0.8 min (semi-amplitude), far below what grouped timing of the 210-ppm transits of d can reach.
 
-**Stability.** 21% of 400 posterior samples are regular (MEGNO over ~6000 yr); the regular fraction is 32–45% for
-m_b = 1–20 M⊕ and 2% for 20–60 M⊕. Chaos does not mean break-up: we integrated 16 regular and 16 chaotic
+**Stability.** 21% of 400 samples of the emcee posterior are regular (MEGNO over ~6000 yr); the regular fraction is
+32–45% for m_b = 1–20 M⊕ and 2% for 20–60 M⊕. Of 400 samples of the ridge posterior, which reaches lighter X and more
+eccentric b, 10.5% are regular: 25% for m_b < 15 M⊕, 8% for 15–30 M⊕ and none above 30 M⊕ (M* = 1.24 M☉). Chaos does
+not mean break-up: we integrated 16 regular and 16 chaotic emcee
 posterior samples (drawn at random; m_b = 1.6–48 M⊕) for 10⁸ orbits of b (5.8 Myr) each, stopping at a b–X approach
 closer than 3 mutual Hill radii or an ejection. All 32 survived. The largest eccentricities reached were 0.26 (b),
 0.06 (X) and 0.09 (c) for the regular samples and 0.28, 0.09 and 0.18 for the chaotic ones. Earlier integrations of
 the best solution gave the same picture (5.8 Myr for m_b = 15 and 25 M⊕). The system is chaotic but long-lived over
-the posterior; Gyr stability is not demonstrated.
+the emcee posterior; the light, eccentric end of the ridge posterior has not been integrated for Myr, and Gyr
+stability is not demonstrated.
 
 ## 5. Predictions
 
-1. **Radial velocities:** K ≈ 55 m/s (68% range ~40–75 from the mass profile) for M* = 1.24 M☉ with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
+1. **Radial velocities:** K ≈ 45 m/s (posterior 68% range 27–65; 55 m/s at the best fit, ~40–75 from the mass profile; regular samples
+   53, 34–66) for M* = 1.24 M☉ with P = 62.8 d; the 31.7-d alternative gives ~5 m/s. At
    V ≈ 15 this is within reach of HARPS-N or HIRES in one season. Existing APOGEE RVs (25 visits over 263 d, Cañas
    et al. 2023; DR17 scatter 0.25 km/s, errors 0.12 km/s) are too imprecise to test it. The companion (~9% of the optical light) slightly
    lowers the measured K.
-2. **Transits of c** (BKJD = BJD_TDB − 2454833; MCMC median and 68% range; Figure 4, `fig4_forecast_v2.pdf`):
+2. **Transits of c** (BKJD = BJD_TDB − 2454833; posterior median and 68% range from 400 samples of the ridge posterior; Figure 4, `fig4_forecast_ridge.pdf`):
 
 | Date (≈) | Linear ephemeris | N-body, all samples | N-body, regular samples |
 |---|---|---|---|
-| 2027-03-11 | 6641.96 | 6643.16 (6641.26–6644.50) | 6643.86 (6642.23–6644.97) |
-| 2027-07-17 | 6769.87 | 6770.91 (6769.04–6772.30) | 6771.71 (6770.07–6772.78) |
-| 2027-11-22 | 6897.78 | 6898.67 (6896.77–6900.09) | 6899.50 (6897.90–6900.58) |
-| 2028-03-28 | 7025.69 | 7026.42 (7024.47–7027.87) | 7027.28 (7025.73–7028.38) |
+| 2027-03-10 | 6641.96 | 6643.65 (6640.33–6646.04) | 6643.58 (6641.77–6644.95) |
+| 2027-07-16 | 6769.87 | 6771.56 (6768.12–6773.88) | 6771.52 (6769.67–6772.86) |
+| 2027-11-21 | 6897.78 | 6899.42 (6895.92–6901.73) | 6899.44 (6897.55–6900.73) |
+| 2028-03-28 | 7025.69 | 7027.31 (7023.70–7029.56) | 7027.32 (7025.43–7028.62) |
 
-   The model puts the transits ~1 d (regular samples ~1.7 d) after the linear ephemeris, but the 68% ranges span
-   ~3 d, so an observing window should cover about −1 to +3 d. These ranges come from the truncated MCMC and are
-   likely somewhat too narrow (lighter X with more eccentric b are missing).
-
-   0.39% deep, 14.6 h long; one new time would shrink the model sharply.
+   The model puts the transits ~1.7 d after the linear ephemeris (regular samples ~1.6 d). The 68% ranges, −1.6 to
+   +4.1 d (regular samples −0.2 to +3.0 d), are wider than those of the truncated emcee run (−0.7 to +2.5 d), and the
+   95% range, about −9 to +10 d, comes from the light, eccentric end of the ridge; an observing window should cover
+   about −2 to +4 d. The ridge posterior is not fully mixed (Sect. 4), so these ranges are approximate. The transit is
+   0.39% deep and 14.6 h long; one new time would shrink the model sharply.
 3. TESS (sectors 74, 75, 81, 82; 2-min cadence) covers one transit of c (sector 74) at ~2000 ppm noise per transit
    window and cannot time it; b's transits have S/N ~0.5 each.
 4. Gaia: X moves the star by ~0.2 μas, far below Gaia's reach; the elevated RUWE comes from the stellar companion.
@@ -225,14 +279,15 @@ the posterior; Gyr stability is not demonstrated.
 
 The TTVs of Kepler-603 b and c are best explained by a non-transiting ~1.25 M_J (0.9–1.7 M_J) planet at 62.8 d near the 3:1 and
 2:1 resonances with b and c. b is a ~4.5 R⊕ sub-Saturn on an eccentric orbit, c a ~10 R⊕ giant. The solution is
-testable with RVs (~57 m/s) and with one new transit of c.
+testable with RVs (~45–55 m/s) and with one new transit of c.
 
 ## Reproducibility
 
 Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler603_dynamics.py`,
 `kepler603_solutions.py`, `kepler603_mcmc.py`, `kepler603_corner.py`, `kepler603_planet_d.py`, `kepler603_profile.py`,
-`kepler603_nested.py`, `kepler603_highe_stability.py`, `kepler603_inclination.py`, `kepler603_longterm.py`, `kepler603_longterm_posterior.py`,
-`results/kepler603/tess_c_scan.py`. Numbers: `results/kepler603/REPORT.md`, `mcmc_summary.json`, `dynamics_solutions.csv`.
+`kepler603_ridge.py`, `kepler603_nested.py`, `kepler603_highe_stability.py`, `kepler603_inclination.py`, `kepler603_longterm.py`, `kepler603_longterm_posterior.py`,
+`results/kepler603/tess_c_scan.py`. Numbers: `results/kepler603/REPORT.md`, `mcmc_summary_ridge.json`, `ridge_samples.csv`, `profile_summary.json`,
+`profile_mX_branch.json`, `mcmc_summary_v2.json`, `dynamics_solutions.csv`.
 
 ## References (checked 10 Dec 2026)
 
@@ -245,6 +300,7 @@ Code: `scripts/run_sample.py`, `fit_ttv_transit.py`, `kepler603_ttv.py`, `kepler
 - Ford, E. B., et al. 2012, ApJ, 756, 185 (arXiv:1201.1892)
 - Foreman-Mackey, D., et al. 2013, PASP, 125, 306 (arXiv:1202.3665)
 - Fulton, B. J., & Petigura, E. A. 2018, AJ, 156, 264 (arXiv:1805.01453)
+- Girolami, M., & Calderhead, B. 2011, J. R. Stat. Soc. B, 73, 123 (doi:10.1111/j.1467-9868.2010.00765.x; checked on Crossref 13 Dec 2026)
 - Furlan, E., et al. 2017, AJ, 153, 71 (arXiv:1612.02392)
 - Holczer, T., et al. 2015, ApJ, 807, 170 (arXiv:1504.04028)
 - Holczer, T., et al. 2016, ApJS, 225, 9 (arXiv:1606.01744)
@@ -272,11 +328,15 @@ Not cited: Hadden & Lithwick 2017 and Gajdoš et al. 2019 do not include Kepler-
 - Done 11 Dec: MCMC rerun with the corrected density prior (300 000 steps), Sect. 4–5 updated.
 - Done 12 Dec: nested sampling (3 runs) finds only eccentric, worse-fitting, mostly short-lived families; it misses the thin
   best-fit peak, so it cannot give a converged posterior either. The MCMC was truncated at √e_b cos ω_b = 0.4; the mass
-  of X now comes from a profile likelihood (68% 0.91–1.71 M_J). Still open: a posterior sampler that follows the
-  curved m_X–e_b ridge (e.g. a reparametrisation along it, or an MCMC restarted with the ±0.8 bound and local
-  proposals), and the c forecast and Fig. 5 from that posterior.
+  of X now comes from a profile likelihood (68% 0.91–1.71 M_J).
+- Done 13 Dec: posterior along the ridge with a Gauss–Newton manifold MALA (11 × 300 000 steps; `kepler603_ridge.py`):
+  m_X = 1.07 (0.62–1.48) M_J, c forecast (Fig. 4, `fig4_forecast_ridge`) and corner plot (Fig. 5) redone from it;
+  profile re-fitted from the eccentric side at 80–240 M⊕ (95% lower bound 0.45 M_J). Still open: the ω_b–T0_X and
+  m_X directions are not mixed (split R̂ up to 3.6, τ up to 155 000 steps); longer chains (~10⁶–10⁷ steps, days of CPU)
+  or a reparametrisation along that valley would be needed for a converged posterior. Myr integrations of the light,
+  eccentric end of the ridge.
 - Done 11 Dec: Sullivan et al. 2024 numbers for KOI-564 read from their VizieR tables (J/AJ/168/129: sample, table3, table5) and added to Sect. 3. Still open: an ADS full-text search for "KOI-564"/"Kepler-603".
 - Done 11 Dec: planet d (2–15 M⊕) does not change the solution (Δχ² < 0.6); its own TTVs (~0.8 min) are unmeasurable.
 - Gyr-scale integrations of a few posterior samples (heavy; low CPU load only).
-- Figures 1–4 drafted (`scripts/kepler603_figures.py`); Fig. 4 redrawn from the corrected MCMC (`fig4_forecast_v2`); corner plot added (Fig. 5, `fig5_corner`).
+- Figures 1–4 drafted (`scripts/kepler603_figures.py`); Fig. 4 redrawn from the ridge posterior (`fig4_forecast_ridge`; the emcee version is `fig4_forecast_v2`); corner plot (Fig. 5, `fig5_corner`; emcee version `fig5_corner_v2`).
 - Venue: AJ / MNRAS paper, or RNAAS for the prediction alone.
