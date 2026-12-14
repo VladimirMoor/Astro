@@ -23,10 +23,14 @@ def slope(x, y):
         return np.nan
     keep = np.ones(len(x), bool)
     for _ in range(4):
+        if keep.sum() < 10:
+            return np.nan
         c = np.polyfit(x[keep], y[keep], 1)
         r = y - np.polyval(c, x)
         sd = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep])))
         keep = np.abs(r) < 5 * max(sd, 1e-4)
+    if keep.sum() < 10:
+        return np.nan
     return float(np.polyfit(x[keep], y[keep], 1)[0])
 
 
