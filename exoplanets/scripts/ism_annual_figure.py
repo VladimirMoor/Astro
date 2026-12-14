@@ -46,7 +46,7 @@ for ax, clouds, title in ((axs[0], ["orionA", "perseus", "taurus"], "Орион 
     ax.set_xticks([0.5, 1, 1.5, 2, 2.5, 3])
 axs[0].set_ylabel("вклад пыли / амплитуда облака")
 axs[0].legend(fontsize=7, frameon=False, loc="upper left")
-fig.suptitle("Годичный параллакс пылевого экрана: через полгода луч смещается в облаке сильнее, чем через год", fontsize=10)
+fig.suptitle("Полугодовая «пила» в избытке за облаками (без вычитания общей моды поля; около половины — калибровка Gaia, часть 22)", fontsize=10)
 fig.tight_layout()
 fig.savefig(OUT / "sf_annual.png", dpi=130)
 print("ok")
