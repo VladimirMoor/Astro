@@ -41,8 +41,14 @@
     series.forEach((s, i) => {
       const sp = document.createElement("span");
       if (hidden.has(i)) sp.className = "off";
-      const dot = s.hollow ? `border:2px solid ${s.color};background:transparent` : `background:${s.color}`;
-      sp.innerHTML = `<i style="${dot}${s.model ? ";border-radius:2px;height:3px;vertical-align:3px" : ""}"></i>${tr(s.name, lang)}`;
+      if (s.model || s.line && !s.marker) {
+        sp.innerHTML = `<i style="background:${s.color};border-radius:2px;height:3px;vertical-align:3px"></i>${tr(s.name, lang)}`;
+      } else {  // тот же значок, что на графике
+        const svg = el("svg", { viewBox: "0 0 16 16", width: 14, height: 14, class: "lg-mk" });
+        marker(svg, s.marker, 8, 8, 5, s.color, s.hollow);
+        sp.appendChild(svg);
+        sp.appendChild(document.createTextNode(tr(s.name, lang)));
+      }
       sp.dataset.i = i;
       box.appendChild(sp);
     });
@@ -119,7 +125,10 @@
             const ya = sy(spec.y.log ? Math.max(p[1] - p[2], y0) : p[1] - p[2]), yb = sy(p[1] + p[2]);
             el("line", { x1: X, x2: X, y1: Math.min(ya, H - m.b), y2: Math.max(yb, m.t), stroke: s.color, "stroke-width": 1.4, opacity: .75 }, g);
           }
-          const r = spec.r || (s.points.length > 60 ? 3 : 4.5);
+          if (p[4] != null) {  // горизонтальная ошибка, если есть
+            el("line", { x1: Math.max(sx(p[0] - p[4]), m.l), x2: Math.min(sx(p[0] + p[4]), W - m.r), y1: Y, y2: Y, stroke: s.color, "stroke-width": 1.4, opacity: .75 }, g);
+          }
+          const r = s.r || spec.r || (s.points.length > 60 ? 3 : 4.5);
           marker(g, s.marker, X, Y, r, s.color, s.hollow).classList.add("pt");
           targets.push({ X, Y, s, p });
         });
@@ -138,7 +147,7 @@
       if (!best) { tip.classList.remove("on"); return; }
       const p = best.p;
       tip.textContent = tr(spec.tip, lang).replace("{name}", tr(best.s.name, lang)).replace("{x}", fmt(p[0], spec.xfmt ?? 2, lang))
-        .replace("{y}", fmt(p[1], spec.yfmt ?? 2, lang)).replace("{e}", p[2] == null ? "—" : fmt(p[2], spec.yfmt ?? 2, lang)).replace("{n}", p[3] ?? "—");
+        .replace("{y}", fmt(p[1], spec.yfmt ?? 2, lang)).replace("{e}", p[2] == null ? "—" : fmt(p[2], spec.yfmt ?? 2, lang)).replace("{n}", p[3] ?? "—").replace("{ex}", p[4] == null ? "—" : fmt(p[4], spec.xfmt ?? 2, lang));
       tip.style.left = (best.X / k) + "px";
       tip.style.top = (best.Y / k) + "px";
       tip.classList.add("on");

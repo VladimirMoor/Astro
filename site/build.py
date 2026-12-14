@@ -59,8 +59,31 @@ def dust():
         m = json.load(open(d / f"{name}_matched.json"))
         dots.append({"name": L(ru, en), "color": col, "marker": mk, "hollow": name == CTRL[0], "v": rnd(m["ratio"], 3),
                      "e": rnd(m["ratio_err"], 3), "n": m["n_pairs"]})
+    ch = json.load(open(d / "chroma.json"))
+    comb, byname = ch["combined"], {r["name"]: r for r in ch["fields"]}
+    chroma = []
+    for name, ru, en, col, mk in CLOUDS:
+        if name not in comb["clouds"]:
+            continue
+        r = byname[name]
+        chroma.append({"name": L(ru, en), "color": col, "marker": mk,
+                       "points": [[rnd(r["excess_rp_g"], 3), rnd(r["excess_bp_g"], 3), rnd(r["excess_bp_g_err"], 3), r["n_pairs"], rnd(r["excess_rp_g_err"], 3)]]})
+    chroma.append({"name": L("тренды звёзд без пыли", "trends of dust-free stars"), "color": "#8890b5", "marker": "circle", "hollow": True,
+                   "points": [[rnd(byname[n]["base_rp_g"], 3), rnd(byname[n]["base_bp_g"], 3), None] for n in comb["clouds"]]})
+    chroma.append({"name": L("среднее шести облаков", "mean of six clouds"), "color": "#ffffff", "marker": "circle", "r": 7,
+                   "points": [[rnd(comb["rp_g"], 3), rnd(comb["bp_g"], 3), rnd(comb["cov"][0][0] ** 0.5, 3), None, rnd(comb["cov"][1][1] ** 0.5, 3)]]})
+    chroma.append({"name": L("пыль (закон поглощения)", "dust (extinction law)"), "color": "#ffffff", "marker": "cross", "r": 9,
+                   "points": [[rnd(comb["dust"][1], 3), rnd(comb["dust"][0], 3), None]]})
+    chroma.append({"name": L("нагрев/остывание звезды", "stellar temperature change"), "color": "#c3c8de", "marker": "square", "r": 7,
+                   "points": [[rnd(comb["teff"][1], 3), rnd(comb["teff"][0], 3), None]]})
+    chroma.append({"name": L("серое изменение (без цвета)", "grey change (no colour)"), "color": "#c3c8de", "marker": "x", "r": 8,
+                   "points": [[1.0, 1.0, None]]})
     yl = L("собственный разброс трендов блеска, ммаг/год", "intrinsic spread of brightness trends, mmag/yr")
     return {
+        "dust_chroma": {"type": "xy", "height": 420, "x": {"label": L("ΔRP / ΔG: насколько меняется красная полоса относительно G", "ΔRP / ΔG: change in the red band relative to G"), "min": 0.2, "max": 1.15},
+                        "y": {"label": L("ΔBP / ΔG: синяя полоса относительно G", "ΔBP / ΔG: blue band relative to G"), "min": 0.2, "max": 2.1},
+                        "series": chroma, "xfmt": 2, "yfmt": 2,
+                        "tip": L("{name}: синяя/G {y} ± {e}, красная/G {x} ± {ex}", "{name}: blue/G {y} ± {e}, red/G {x} ± {ex}")},
         "dust_env": {"type": "xy", "x": {"label": L("покраснение облака вокруг звезды E(BP−RP)", "extinction of the surrounding cloud E(BP−RP)"), "min": 0, "max": 1.15},
                      "y": {"label": yl, "min": 0, "max": 1.9}, "series": env_series,
                      "xfmt": 2, "yfmt": 2, "tip": L("{name}: E = {x}, разброс {y} ± {e} ммаг/год, звёзд {n}", "{name}: E = {x}, spread {y} ± {e} mmag/yr, {n} stars")},

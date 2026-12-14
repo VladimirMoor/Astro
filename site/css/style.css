@@ -161,3 +161,5 @@ footer p { margin: 0 0 8px; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .scroll-hint { animation: none; }
 }
+
+.chart .legend svg.lg-mk { width: 14px; height: 14px; max-width: none; display: inline-block; margin: 0 6px 0 0; vertical-align: -2px; overflow: visible; }
