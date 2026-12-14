@@ -4,11 +4,17 @@
 параметры пылевой кривой — sf_plx.json. Выход: sf_colour.json."""
 import json
 import pathlib
+import sys
 
 import numpy as np
 
-OUT = pathlib.Path(__file__).resolve().parents[1] / "results" / "ism_trends"
-cells = [c for c in json.load(open(OUT / "sf_colour_cells.json"))["cells"] if c["lag"] >= 0.1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from ism_sf import fit as fit_g, fit_offset  # noqa: E402
+
+OUT = ROOT / "results" / "ism_trends"
+SUF = sys.argv[1] if len(sys.argv) > 1 else ""  # "" — исходные кривые; "4", "4g" — без общей моды поля (по цвету; по цвету и G)
+cells = [c for c in json.load(open(OUT / f"sf_colour_cells{SUF}.json"))["cells"] if c["lag"] >= 0.1]
 fit = json.load(open(OUT / "sf_plx.json"))["plx"]["fit_dx_lag0.1"]
 MODELS = {"пыль (закон поглощения Gaia)": (1.33, 0.75), "нагрев/остывание": (1.18, 0.80), "горячие факелы κ = 1,1": (1.23, 0.76),
           "холодные пятна κ = 0,9": (1.14, 0.83), "серое изменение": (1.00, 1.00)}
@@ -86,4 +92,12 @@ for part, obs in (("все интервалы ≥ 0,3 г", (res["all_lag_ge_0.3"
 for r in res["by_lag"]:
     print(f"  лаг {r['lag']:.2f} г: BP/G {r['BP/G'][0]:.3f} ± {r['BP/G'][1]:.3f}   RP/G {r['RP/G'][0]:.3f} ± {r['RP/G'][1]:.3f}")
 print("масштаб G скоростной части (должен быть ~1):", res["split"]["BP/G"]["G_speed_scale"], " медианный сдвиг G:", res["split"]["BP/G"]["offset_G_median"])
-json.dump(res, open(OUT / "sf_colour.json", "w"), indent=1)
+rows = [{"name": c["name"], "bin": c["bin"], "lag": c["lag"], "dx": c["dx"], "D": c["D"][0], "D_err": float(np.sqrt(c["cov"][0][0]))}
+        for c in cells]
+res["G_fit_dx_lag0.3"] = fit_g(rows, "dx", 15.0, 0.3)
+res["G_fit_dt_lag0.3"] = fit_g(rows, "lag", 1.0, 0.3)
+res["G_fit_offset"] = fit_offset(rows, 0.3)
+for k in ("G_fit_dx_lag0.3", "G_fit_dt_lag0.3", "G_fit_offset"):
+    f = res[k]
+    print(f"{k}: наклон {f['slope']:.3f} ± {f['slope_err']:.3f}  χ² {f['chi2']:.1f}/{f['dof']}" + (f"  медианный сдвиг {f['offset_median']:.2f}" if "offset_median" in f else ""))
+json.dump(res, open(OUT / f"sf_colour{SUF}.json", "w"), indent=1)

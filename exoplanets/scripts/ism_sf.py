@@ -412,11 +412,11 @@ def compute_sf3(name):
     print(name, "звёзд", len(ids), flush=True)
 
 
-def colour_cells(name, ngroups=3, nboot=200, seed=11, clip=8.0):
+def colour_cells(name, ngroups=3, nboot=200, seed=11, clip=8.0, cache="sf3"):
     """Избыток (за облаком − партнёр) Var(ΔG), Cov(ΔBP,ΔG), Cov(ΔRP,ΔG), Cov(ΔBP,ΔRP) по третям скорости и лагам."""
     e_hi, e_lo, d_min = FIELDS[name]
     s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
-    z = np.load(CACHE / f"{name}_sf3.npz")
+    z = np.load(CACHE / f"{name}_{cache}.npz")
     o = np.argsort(z["source_id"])
     zid, R = z["source_id"][o], z["r"][o]
 
@@ -446,10 +446,13 @@ def colour_cells(name, ngroups=3, nboot=200, seed=11, clip=8.0):
                    + (ua[m][mm] ** 2 + ud[m][mm] ** 2) * Rm[:, 6])
             dx_eff = float(np.mean(np.maximum(dx2, 0) ** (P_EFF / 2)) ** (1 / P_EFF))
             X, Y = Ra[mm][:, cols], Rb[mm][:, cols]
-            lim = clip * np.array([robust_sd(np.r_[X[:, c], Y[:, c]]) + abs(np.median(np.r_[X[:, c], Y[:, c]])) for c in range(4)])
+            lim = np.array([clip * robust_sd(np.r_[X[:, c], Y[:, c]]) + abs(np.median(np.r_[X[:, c], Y[:, c]])) for c in range(4)])
 
             def est(X, Y):
-                return np.array([X[np.abs(X[:, c]) < lim[c], c].mean() - Y[np.abs(Y[:, c]) < lim[c], c].mean() for c in range(4)])
+                # одна и та же звезда выбрасывается сразу во всех полосах: иначе отношения полос смещаются,
+                # потому что хвосты распределений в G и в ковариациях BP/RP отсекались бы у разных звёзд
+                kx, ky = np.all(np.abs(X) < lim, 1), np.all(np.abs(Y) < lim, 1)
+                return X[kx].mean(0) - Y[ky].mean(0)
             D = est(X, Y)
             bs = []
             for _ in range(nboot):
@@ -459,6 +462,82 @@ def colour_cells(name, ngroups=3, nboot=200, seed=11, clip=8.0):
             rows.append({"name": name, "group": gi, "bin": k, "lag": float(np.nanmedian(Rm[:, 2])), "dx": dx_eff,
                          "D": D.tolist(), "cov": np.cov(bs.T).tolist(), "n": int(mm.sum())})
     return rows
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Проверка: не калибровка ли «постоянная добавка»? Звёзды одного поля проходят через поле зрения Gaia в одни и те же
+# проходы (группы наблюдений ~20 мин). Ошибка калибровки, зависящая от наблюдаемого цвета, общая для всех звёзд
+# этого цвета в данном проходе. Пыль на масштабах а.е. у разных звёзд независима (лучи разнесены на тысячи а.е.).
+# Поэтому вычитаем из каждой звезды «общую моду» — медиану отклонений звёзд того же наблюдаемого BP−RP (бины 0,1)
+# [и той же G — вариант gbin] в том же проходе — и пересчитываем избытки. Кэш: <name>_sf4[g].npz.
+
+GBINS = np.array([0, 13, 16, 17, 18, 19, 25.0])
+
+
+def common_mode(name, gbin=False, cbin=0.1, nmin=15):
+    """Вернуть исправленные G, BP, RP по строкам эпохального файла и сводку общей моды."""
+    import pandas as pd
+    from ism_colour_trends import load_joined
+    s, _ = load_joined(name)
+    ep = np.load(CACHE / f"{name}_epoch.npz")
+    sid = ep["source_id"]
+    t = ep["g_obs_time"].astype(float)
+    o = np.argsort(s["source_id"])
+    j = np.clip(np.searchsorted(s["source_id"][o], sid), 0, len(o) - 1)
+    has = s["source_id"][o][j] == sid
+    col = np.where(has, s["bp_rp"][o][j], np.nan)
+    gm = np.where(has, s["phot_g_mean_mag"][o][j], np.nan)
+    ut = np.unique(t[np.isfinite(t)])
+    pas = np.searchsorted(ut[np.r_[True, np.diff(ut) > 0.02]], t, side="right")  # номер прохода
+    cell = np.floor(col / cbin).astype("float")
+    if gbin:
+        cell = cell * 10 + np.digitize(gm, GBINS)
+    df = pd.DataFrame({"sid": sid, "p": pas, "c": cell})
+    out, summ = {}, {}
+    for band in ("g", "bp", "rp"):
+        m = ep[f"{band}_mag"].astype(float)
+        df["r"] = m - df.assign(m=m).groupby("sid")["m"].transform("median")
+        ok = np.isfinite(df["r"]) & np.isfinite(df["c"]) & np.isfinite(t)
+        g_ = df[ok].groupby(["p", "c"])["r"]
+        cm = g_.transform("median")
+        cnt = g_.transform("size")
+        corr = np.zeros(len(m))
+        corr[np.flatnonzero(ok)] = np.where(cnt.values >= nmin, cm.values, 0.0)
+        out[band] = m - corr
+        summ[band] = float(1e3 * np.sqrt(np.mean(corr[ok] ** 2)))
+    return ep, out, summ
+
+
+def compute_sf4(name, gbin=False):
+    f = CACHE / f"{name}_sf4{'g' if gbin else ''}.npz"
+    if f.exists():
+        return
+    e_hi, e_lo, d_min = FIELDS[name]
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    ix = np.unique(np.r_[a, b])
+    need = s["source_id"][ix]
+    pos = {int(q): (s["ra"][k], s["dec"][k]) for q, k in zip(need, ix)}
+    ep, mags, summ = common_mode(name, gbin)
+    sid = ep["source_id"]
+    sel = np.isin(sid, need)
+    sid = sid[sel]
+    t = ep["g_obs_time"][sel].astype(float)
+    g, bp, rp = mags["g"][sel], mags["bp"][sel], mags["rp"][sel]
+    sg = 1.0857 / ep["g_flux_over_error"][sel].astype(float)
+    ok = np.isfinite(t) & np.isfinite(g) & np.isfinite(sg) & (sg > 0)
+    sid, t, g, bp, rp, sg = sid[ok], t[ok], g[ok], bp[ok], rp[ok], sg[ok]
+    o = np.argsort(sid, kind="stable")
+    sid, t, g, bp, rp, sg = sid[o], t[o], g[o], bp[o], rp[o], sg[o]
+    cut = np.flatnonzero(np.diff(sid)) + 1
+    ids, R = [], []
+    for p, q in zip(np.r_[0, cut], np.r_[cut, len(sid)]):
+        if q - p < 25:
+            continue
+        ra, dec = pos[int(sid[p])]
+        R.append(star_sf3(t[p:q], g[p:q], bp[p:q], rp[p:q], sg[p:q], ra, dec))
+        ids.append(sid[p])
+    np.savez(f, source_id=np.array(ids), r=np.array(R), cm_rms=np.array([summ["g"], summ["bp"], summ["rp"]]))
+    print(name, "звёзд", len(ids), "rms общей моды G/BP/RP, ммаг:", {k: round(v, 2) for k, v in summ.items()}, flush=True)
 
 
 if __name__ == "__main__":
@@ -472,11 +551,17 @@ if __name__ == "__main__":
     elif mode == "sf3":
         for n in (sys.argv[2:] or CLOUD):
             compute_sf3(n)
-    elif mode == "colour":
+    elif mode in ("sf4", "sf4g"):
+        for n in (sys.argv[2:] or CLOUD):
+            compute_sf4(n, gbin=mode == "sf4g")
+    elif mode.startswith("colour"):
+        cache = {"colour": "sf3", "colour4": "sf4", "colour4g": "sf4g"}[mode]
+        clip = float(sys.argv[2]) if len(sys.argv) > 2 else 8.0
         rows = []
         for n in CLOUD:
-            rows += colour_cells(n)
-        json.dump({"cells": rows}, open(OUT / "sf_colour_cells.json", "w"))
+            rows += colour_cells(n, cache=cache, clip=clip, nboot=100)
+        suf = {"sf3": "", "sf4": "4", "sf4g": "4g"}[cache] + ("" if clip == 8.0 else f"_c{clip:g}")
+        json.dump({"cells": rows}, open(OUT / f"sf_colour_cells{suf}.json", "w"))
         print("ячеек", len(rows))
     elif mode == "plx":
         res = {}
