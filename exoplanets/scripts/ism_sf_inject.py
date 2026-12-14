@@ -86,14 +86,16 @@ def run(name):
     print(name, "звёзд", len(ids), flush=True)
 
 
-def cells(name, key, est, clip=1e9, nboot=100, seed=4):
+def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0):
     s, V, a, b = S.pairs(name, *S.FIELDS[name], match=S.MATCH)
     z = np.load(S.CACHE / f"{name}_inj.npz")
     ia = z["idx_a"]
     RI, RO = z[f"{key}_{est}"], z[f"orig_{est}"]
     (px, py), dc = S.CLOUD[name]
+    if pm is not None:
+        px, py = pm
     ua, ud = dc * 1e-3 * (s["pmra"][ia] - px), dc * 1e-3 * (s["pmdec"][ia] - py)
-    f1 = 1.0 - np.clip(dc / s["dist"][ia], 0, 1)
+    f1 = plx_w * (1.0 - np.clip(dc / s["dist"][ia], 0, 1))
     v = np.hypot(s["pmra"][ia] - px, s["pmdec"][ia] - py)
     q = np.quantile(v, [0, 1 / 3, 2 / 3, 1])
     rng = np.random.default_rng(seed)

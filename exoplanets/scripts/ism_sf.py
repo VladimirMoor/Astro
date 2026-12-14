@@ -291,11 +291,18 @@ def compute_sf2(name, est="mad"):
 P_EFF = 0.84  # 2β: эффективный сдвиг ячейки = (среднее по звёздам ⟨Δx²⟩^(p/2))^(1/p)
 
 
-def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True, cache="sf2"):
+def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True, cache="sf2", sel=None, swap=False, pm=None, plx_w=1.0):
     """Как cloud_cells, но Δx ячейки — среднеквадратичный сдвиг луча по парам каждой звезды, с параллактическим
-    членом (plx=True) или без него (plx=False: только v·d·Δt, но тем же способом усреднения)."""
+    членом (plx=True) или без него (plx=False: только v·d·Δt, но тем же способом усреднения).
+    sel(s, a, b) -> маска пар (подвыборка); swap=True — нулевой тест: «за облаком» и партнёр меняются ролями,
+    трети и сдвиг считаются по собственному движению партнёра (D тогда = партнёр − звезда за облаком)."""
     e_hi, e_lo, d_min = FIELDS[name]
     s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    if sel is not None:
+        m_ = sel(s, a, b)
+        a, b = a[m_], b[m_]
+    if swap:
+        a, b = b, a
     z = np.load(CACHE / f"{name}_{cache}.npz")
     o = np.argsort(z["source_id"])
     zid, R = z["source_id"][o], z["r"][o]
@@ -307,12 +314,14 @@ def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=Tru
     ok = (ja >= 0) & (jb >= 0)
     a, b, ja, jb = a[ok], b[ok], ja[ok], jb[ok]
     (px, py), dc = CLOUD[name]
+    if pm is not None:
+        px, py = pm
     if rot:
         r_ = np.radians(rot)
         px, py = px * np.cos(r_) - py * np.sin(r_), px * np.sin(r_) + py * np.cos(r_)
     ua = dc * 1e-3 * (s["pmra"][a] - px)  # а.е./год
     ud = dc * 1e-3 * (s["pmdec"][a] - py)
-    f1 = 1.0 - np.clip(dc / s["dist"][a], 0, 1) if plx else np.zeros(len(a))
+    f1 = plx_w * (1.0 - np.clip(dc / s["dist"][a], 0, 1)) if plx else np.zeros(len(a))
     v = np.hypot(s["pmra"][a] - px, s["pmdec"][a] - py)
     q = np.quantile(v, np.linspace(0, 1, ngroups + 1))
     rng = np.random.default_rng(seed)
