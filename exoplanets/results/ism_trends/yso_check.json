@@ -1,0 +1,110 @@
+{
+ "yso_in_regions": 8499,
+ "clouds": {
+  "ophiuchus": {
+   "stars": 30881,
+   "yso": 465,
+   "yso_flag_variable": 465,
+   "yso_behind_dmin": 144,
+   "pairs": 4007,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 26
+  },
+  "taurus": {
+   "stars": 98113,
+   "yso": 334,
+   "yso_flag_variable": 334,
+   "yso_behind_dmin": 157,
+   "pairs": 9620,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 69
+  },
+  "cra": {
+   "stars": 100405,
+   "yso": 57,
+   "yso_flag_variable": 57,
+   "yso_behind_dmin": 12,
+   "pairs": 468,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 1
+  },
+  "lupus": {
+   "stars": 57700,
+   "yso": 63,
+   "yso_flag_variable": 63,
+   "yso_behind_dmin": 41,
+   "pairs": 2845,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 14
+  },
+  "chamaeleon": {
+   "stars": 153141,
+   "yso": 180,
+   "yso_flag_variable": 180,
+   "yso_behind_dmin": 94,
+   "pairs": 20712,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 263
+  },
+  "perseus": {
+   "stars": 54266,
+   "yso": 191,
+   "yso_flag_variable": 191,
+   "yso_behind_dmin": 140,
+   "pairs": 6592,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 790
+  },
+  "orionA": {
+   "stars": 65845,
+   "yso": 1654,
+   "yso_flag_variable": 1654,
+   "yso_behind_dmin": 216,
+   "pairs": 7394,
+   "yso_in_pairs": 0,
+   "parallax_as_cloud": 0,
+   "comoving": 3381
+  }
+ },
+ "fit_no_members_dx_lag0.3": {
+  "var": "dx",
+  "slope": 0.42920045393484174,
+  "slope_err": 0.013395318625901018,
+  "chi2": 446.07010432274376,
+  "dof": 118,
+  "n": 126,
+  "A": {
+   "chamaeleon": 5.875971822791783,
+   "cra": 26.148464703833803,
+   "lupus": 15.450235302610462,
+   "ophiuchus": 13.550611748116966,
+   "orionA": 8.968815807744924,
+   "perseus": 7.128529013465903,
+   "taurus": 9.60055752656879
+  }
+ },
+ "fit_no_members_offset": {
+  "var": "dx+offset",
+  "slope": 0.3892274514163379,
+  "slope_err": 0.05531036924841724,
+  "chi2": 68.04768754645512,
+  "dof": 76,
+  "n": 126,
+  "A": {
+   "chamaeleon": 4.092961016596841,
+   "cra": 7.038216624793848,
+   "lupus": 12.519330621285262,
+   "ophiuchus": 15.163870462474856,
+   "orionA": 5.78304911715639,
+   "perseus": 3.357872588033838,
+   "taurus": 6.571549753960474
+  },
+  "offset_median": 1.6647212115247014
+ }
+}

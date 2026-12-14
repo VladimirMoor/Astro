@@ -341,6 +341,126 @@ def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=Tru
     return rows
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Цвет во времени. Для каждой пары эпох берём ΔG, ΔBP, ΔRP одного прохода. Робастная ковариация
+# Cov(ΔX, ΔG) = [(1,4826·мед|ΔX+ΔG|)² − (1,4826·мед|ΔX−ΔG|)²] / 4 не смещается шумом: шумы полос независимы.
+# Пыль: ΔX = k_X·ΔA, поэтому избыток Cov(ΔX,ΔG) / избыток Var(ΔG) = k_X/k_G ≈ 1,33 (BP) и 0,75 (RP).
+# Кэш: data/ism_trends/<name>_sf3.npz. Запуск: <python> scripts/ism_sf.py sf3 [облака] | colour
+
+def star_sf3(t, g, bp, rp, sg, ra, dec):
+    out2 = star_sf2(t, g, sg, ra, dec)  # SF_G и средние для сдвига луча (с той же чисткой выбросов по G)
+    tt = t - t.mean()
+    keep = np.ones(len(g), bool)
+    for _ in range(3):
+        c = np.polyfit(tt[keep] / 365.25, g[keep], 3)
+        r = g - np.polyval(c, tt / 365.25)
+        mad = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep])))
+        new = np.abs(r) < 5 * max(mad, 1e-4)
+        if new.sum() < 20:
+            break
+        keep = new
+    keep &= np.isfinite(bp) & np.isfinite(rp)
+    t, g, bp, rp = t[keep], g[keep], bp[keep], rp[keep]
+    out = np.full((NB, 3), np.nan)  # cov(BP,G), cov(RP,G), cov(BP,RP)
+    if len(t) < 20:
+        return np.c_[out2, out]
+    i, j = np.triu_indices(len(t), 1)
+    dt = np.abs(t[i] - t[j]) / 365.25
+    dg, db, dr = (1e3 * (x[i] - x[j]) for x in (g, bp, rp))
+    k = np.digitize(dt, EDGES) - 1
+
+    def cov(x, y):
+        return ((1.4826 * np.median(np.abs(x + y))) ** 2 - (1.4826 * np.median(np.abs(x - y))) ** 2) / 4
+    for b in range(NB):
+        m = k == b
+        if m.sum() >= 8:
+            out[b] = cov(db[m], dg[m]), cov(dr[m], dg[m]), cov(db[m], dr[m])
+    return np.c_[out2, out]
+
+
+def compute_sf3(name):
+    f = CACHE / f"{name}_sf3.npz"
+    if f.exists():
+        return
+    e_hi, e_lo, d_min = FIELDS[name]
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    ix = np.unique(np.r_[a, b])
+    need = s["source_id"][ix]
+    pos = {int(q): (s["ra"][k], s["dec"][k]) for q, k in zip(need, ix)}
+    ep = np.load(CACHE / f"{name}_epoch.npz")
+    sid = ep["source_id"]
+    sel = np.isin(sid, need)
+    sid = sid[sel]
+    t = ep["g_obs_time"][sel].astype(float)
+    g = ep["g_mag"][sel].astype(float)
+    bp = ep["bp_mag"][sel].astype(float)
+    rp = ep["rp_mag"][sel].astype(float)
+    sg = 1.0857 / ep["g_flux_over_error"][sel].astype(float)
+    ok = np.isfinite(t) & np.isfinite(g) & np.isfinite(sg) & (sg > 0)
+    sid, t, g, bp, rp, sg = sid[ok], t[ok], g[ok], bp[ok], rp[ok], sg[ok]
+    o = np.argsort(sid, kind="stable")
+    sid, t, g, bp, rp, sg = sid[o], t[o], g[o], bp[o], rp[o], sg[o]
+    cut = np.flatnonzero(np.diff(sid)) + 1
+    ids, R = [], []
+    for p, q in zip(np.r_[0, cut], np.r_[cut, len(sid)]):
+        if q - p < 25:
+            continue
+        ra, dec = pos[int(sid[p])]
+        R.append(star_sf3(t[p:q], g[p:q], bp[p:q], rp[p:q], sg[p:q], ra, dec))
+        ids.append(sid[p])
+    np.savez(f, source_id=np.array(ids), r=np.array(R))
+    print(name, "звёзд", len(ids), flush=True)
+
+
+def colour_cells(name, ngroups=3, nboot=200, seed=11, clip=8.0):
+    """Избыток (за облаком − партнёр) Var(ΔG), Cov(ΔBP,ΔG), Cov(ΔRP,ΔG), Cov(ΔBP,ΔRP) по третям скорости и лагам."""
+    e_hi, e_lo, d_min = FIELDS[name]
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    z = np.load(CACHE / f"{name}_sf3.npz")
+    o = np.argsort(z["source_id"])
+    zid, R = z["source_id"][o], z["r"][o]
+
+    def idx(ix):
+        j = np.clip(np.searchsorted(zid, s["source_id"][ix]), 0, len(zid) - 1)
+        return np.where(zid[j] == s["source_id"][ix], j, -1)
+    ja, jb = idx(a), idx(b)
+    ok = (ja >= 0) & (jb >= 0)
+    a, b, ja, jb = a[ok], b[ok], ja[ok], jb[ok]
+    (px, py), dc = CLOUD[name]
+    ua, ud = dc * 1e-3 * (s["pmra"][a] - px), dc * 1e-3 * (s["pmdec"][a] - py)
+    f1 = 1.0 - np.clip(dc / s["dist"][a], 0, 1)
+    v = np.hypot(s["pmra"][a] - px, s["pmdec"][a] - py)
+    q = np.quantile(v, np.linspace(0, 1, ngroups + 1))
+    rng = np.random.default_rng(seed)
+    rows = []
+    for gi in range(ngroups):
+        m = (v >= q[gi]) & (v <= q[gi + 1])
+        for k in range(NB):
+            Ra, Rb = R[ja[m], k], R[jb[m], k]
+            cols = [0, 7, 8, 9]
+            mm = np.all(np.isfinite(Ra[:, cols]), 1) & np.all(np.isfinite(Rb[:, cols]), 1)
+            if mm.sum() < 50:
+                continue
+            Rm = Ra[mm]
+            dx2 = (f1[m][mm] ** 2 * Rm[:, 3] + 2 * f1[m][mm] * (ua[m][mm] * Rm[:, 4] + ud[m][mm] * Rm[:, 5])
+                   + (ua[m][mm] ** 2 + ud[m][mm] ** 2) * Rm[:, 6])
+            dx_eff = float(np.mean(np.maximum(dx2, 0) ** (P_EFF / 2)) ** (1 / P_EFF))
+            X, Y = Ra[mm][:, cols], Rb[mm][:, cols]
+            lim = clip * np.array([robust_sd(np.r_[X[:, c], Y[:, c]]) + abs(np.median(np.r_[X[:, c], Y[:, c]])) for c in range(4)])
+
+            def est(X, Y):
+                return np.array([X[np.abs(X[:, c]) < lim[c], c].mean() - Y[np.abs(Y[:, c]) < lim[c], c].mean() for c in range(4)])
+            D = est(X, Y)
+            bs = []
+            for _ in range(nboot):
+                jj = rng.integers(0, len(X), len(X))
+                bs.append(est(X[jj], Y[jj]))
+            bs = np.array(bs)
+            rows.append({"name": name, "group": gi, "bin": k, "lag": float(np.nanmedian(Rm[:, 2])), "dx": dx_eff,
+                         "D": D.tolist(), "cov": np.cov(bs.T).tolist(), "n": int(mm.sum())})
+    return rows
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "sf"
     if mode == "sf":
@@ -349,6 +469,15 @@ if __name__ == "__main__":
     elif mode == "sf2":
         for n in (sys.argv[2:] or CLOUD):
             compute_sf2(n)
+    elif mode == "sf3":
+        for n in (sys.argv[2:] or CLOUD):
+            compute_sf3(n)
+    elif mode == "colour":
+        rows = []
+        for n in CLOUD:
+            rows += colour_cells(n)
+        json.dump({"cells": rows}, open(OUT / "sf_colour_cells.json", "w"))
+        print("ячеек", len(rows))
     elif mode == "plx":
         res = {}
         for tag, plx in (("pm_only", False), ("plx", True)):
