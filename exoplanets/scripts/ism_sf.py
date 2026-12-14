@@ -291,7 +291,7 @@ def compute_sf2(name, est="mad"):
 P_EFF = 0.84  # 2β: эффективный сдвиг ячейки = (среднее по звёздам ⟨Δx²⟩^(p/2))^(1/p)
 
 
-def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True, cache="sf2", sel=None, swap=False, pm=None, plx_w=1.0):
+def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True, cache="sf2", sel=None, swap=False, pm=None, plx_w=1.0, sig_pm=0.0):
     """Как cloud_cells, но Δx ячейки — среднеквадратичный сдвиг луча по парам каждой звезды, с параллактическим
     членом (plx=True) или без него (plx=False: только v·d·Δt, но тем же способом усреднения).
     sel(s, a, b) -> маска пар (подвыборка); swap=True — нулевой тест: «за облаком» и партнёр меняются ролями,
@@ -337,7 +337,7 @@ def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=Tru
                 continue
             Rm = Ra[mm]
             dx2 = (f1[m][mm] ** 2 * Rm[:, 3] + 2 * f1[m][mm] * (ua[m][mm] * Rm[:, 4] + ud[m][mm] * Rm[:, 5])
-                   + (ua[m][mm] ** 2 + ud[m][mm] ** 2) * Rm[:, 6])
+                   + (ua[m][mm] ** 2 + ud[m][mm] ** 2 + (dc * 1e-3 * sig_pm) ** 2) * Rm[:, 6])  # sig_pm: разброс движений пыли
             dx_eff = float(np.mean(np.maximum(dx2, 0) ** (P_EFF / 2)) ** (1 / P_EFF))
             x, y = x[mm], y[mm]
             lim = clip * robust_sd(np.r_[x, y]) + abs(np.median(np.r_[x, y]))

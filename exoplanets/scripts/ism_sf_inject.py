@@ -86,7 +86,7 @@ def run(name):
     print(name, "звёзд", len(ids), flush=True)
 
 
-def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0):
+def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0, sig_pm=0.0):
     s, V, a, b = S.pairs(name, *S.FIELDS[name], match=S.MATCH)
     z = np.load(S.CACHE / f"{name}_inj.npz")
     ia = z["idx_a"]
@@ -109,7 +109,7 @@ def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0):
             if mm.sum() < 50:
                 continue
             Rm = B_[mm]
-            dx2 = f1[m][mm] ** 2 * Rm[:, 3] + 2 * f1[m][mm] * (ua[m][mm] * Rm[:, 4] + ud[m][mm] * Rm[:, 5]) + (ua[m][mm] ** 2 + ud[m][mm] ** 2) * Rm[:, 6]
+            dx2 = f1[m][mm] ** 2 * Rm[:, 3] + 2 * f1[m][mm] * (ua[m][mm] * Rm[:, 4] + ud[m][mm] * Rm[:, 5]) + (ua[m][mm] ** 2 + ud[m][mm] ** 2 + (dc * 1e-3 * sig_pm) ** 2) * Rm[:, 6]
             dx_eff = float(np.mean(np.maximum(dx2, 0) ** (S.P_EFF / 2)) ** (1 / S.P_EFF))
             X, Y = A_[mm][:, cols], B_[mm][:, cols]
             lim = np.array([clip * S.robust_sd(np.r_[X[:, c], Y[:, c]]) + abs(np.median(np.r_[X[:, c], Y[:, c]])) for c in range(3)])
