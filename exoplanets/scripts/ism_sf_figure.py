@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "results" / "ism_trends"
-d = json.load(open(OUT / "sf_plx.json"))["plx"]  # Δx с годичным движением Gaia (параллактический сдвиг луча)
+d = json.load(open(OUT / "sf_final.json"))  # без общей моды поля, Δx с движением Gaia, без отсечения выбросов
 f = d["fit_dx_lag0.3"]
 ft = d["fit_dt_lag0.3"]
 fo = d["fit_dx_offset"]
@@ -40,8 +40,8 @@ ax[1].set_xlabel("интервал между наблюдениями Δt, го
 ax[1].set_title(f"(б) по времени: χ² = {ft['chi2']:.0f} на {ft['dof']} — быстрые звёзды выше медленных".replace(".", ","), fontsize=10)
 for a_ in ax:
     a_.axhline(0, color="#999", lw=0.8)
-ax[0].set_ylim(-0.3, 2.0)
-ax[1].set_ylim(-0.3, 4.0)
+ax[0].set_ylim(-0.3, 2.4)
+ax[1].set_ylim(-0.3, 6.5)
 fig.suptitle("Блеск звёзд за облаками расходится быстрее у тех, кто быстрее движется относительно облака.\n"
              + f"Со свободным сдвигом на каждый интервал β = {fo['slope']:.2f} ± {fo['slope_err']:.2f}".replace(".", ","), fontsize=10)
 fig.subplots_adjust(left=0.08)

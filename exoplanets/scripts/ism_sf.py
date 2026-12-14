@@ -286,12 +286,12 @@ def compute_sf2(name):
 P_EFF = 0.84  # 2β: эффективный сдвиг ячейки = (среднее по звёздам ⟨Δx²⟩^(p/2))^(1/p)
 
 
-def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True):
+def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True, cache="sf2"):
     """Как cloud_cells, но Δx ячейки — среднеквадратичный сдвиг луча по парам каждой звезды, с параллактическим
     членом (plx=True) или без него (plx=False: только v·d·Δt, но тем же способом усреднения)."""
     e_hi, e_lo, d_min = FIELDS[name]
     s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
-    z = np.load(CACHE / f"{name}_sf2.npz")
+    z = np.load(CACHE / f"{name}_{cache}.npz")
     o = np.argsort(z["source_id"])
     zid, R = z["source_id"][o], z["r"][o]
 

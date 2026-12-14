@@ -109,7 +109,7 @@ def dust():
                   "model": True, "dash": True, "points": [[x, rnd((x / 15) ** (5 / 3), 3), None] for x in xs]})
     dxfit.append({"name": L("газ HI по пульсарам, β = 0,375", "HI gas from pulsars, β = 0.375"), "color": "#7d84a8", "line": True,
                   "model": True, "dash": True, "points": [[x, rnd((x / 15) ** 0.75, 3), None] for x in xs]})
-    sfj = json.load(open(d / "sf_plx.json"))["plx"]
+    sfj = json.load(open(d / "sf_final.json"))
     fs = sfj["fit_dx_lag0.3"]
     sfser = []
     for g, ru, en, col, mk in ((0, "медленные звёзды", "slow stars", "#338ced", "circle"), (1, "средние", "medium", "#d28e05", "square"),
@@ -130,7 +130,7 @@ def dust():
                      "y": {"label": yl, "min": 0, "max": 1.9}, "series": env_series,
                      "xfmt": 2, "yfmt": 2, "tip": L("{name}: E = {x}, разброс {y} ± {e} ммаг/год, звёзд {n}", "{name}: E = {x}, spread {y} ± {e} mmag/yr, {n} stars")},
         "dust_sf": {"type": "xy", "height": 400, "x": {"label": L("сдвиг луча в облаке за интервал между наблюдениями, а.е.", "sightline shift through the cloud between two observations, AU"), "min": 0, "max": 22},
-                    "y": {"label": L("вклад пыли (1 при 15 а.е.)", "dust contribution (1 at 15 AU)"), "min": -0.2, "max": 2.0},
+                    "y": {"label": L("вклад пыли (1 при 15 а.е.)", "dust contribution (1 at 15 AU)"), "min": -0.2, "max": 2.4},
                     "series": sfser, "xfmt": 1, "yfmt": 2,
                     "tip": L("{name}: Δx = {x} а.е., вклад {y} ± {e}, пар {n}", "{name}: Δx = {x} AU, contribution {y} ± {e}, {n} pairs")},
         "dust_dx": {"type": "xy", "height": 400, "x": {"label": L("смещение луча зрения в облаке за 5,5 года Δx, а.е.", "sightline shift through the cloud in 5.5 yr Δx, AU"), "min": 0, "max": 32},
