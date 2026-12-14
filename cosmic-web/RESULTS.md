@@ -41,7 +41,7 @@ We found no study of the complete combinatorial type of galaxy cells (Weinberg c
 
 # Robustness checks (2026-12-14)
 
-Code: [robustness.py](robustness.py); numbers: `data/robustness.json`, `data/robustness_lum.json`.
+Code: [robustness.py](robustness.py); numbers: `data/robustness*.json`.
 `web.py` was rerun from a fresh SkyServer download (query in its docstring) and gives the same sample (114 643 galaxies) and the same table.
 
 **Metric.** For each face count F the share of symmetric cells (symmetry order > 1) is compared with a random-point
@@ -116,12 +116,45 @@ centre of mass of its cell (in units of V^(1/3)) measures the local density grad
 unchanged: −1.27 ± 0.37 pp, negative in every bin. Galaxy cells are strongly lopsided, but the topological deficit is
 not a by-product of that.
 
+**8. A ΛCDM mock with the right two-point function gives a smaller deficit.** `robustness.py lognormal [fine]`,
+`data/robustness_lognormal.json`, `data/robustness_lognormal_fine.json`. Lognormal galaxy fields in a periodic box
+(420 Mpc, grid 256³, cell 1.64 Mpc) with the CAMB matter spectrum of the Uchuu (Planck) cosmology, grown to z = 0.066,
+linear bias b, Poisson-sampled at the SDSS density (0.00287 Mpc⁻³, mean spacing 7.0 Mpc). Redshift space: shifts along
+one axis by f·ψ (linear velocities from the same phases, f = 0.56), plus optionally a Gaussian 300 km/s per galaxy for
+fingers of God. The measured mock spectrum matches b²P(k) in real space and the Kaiser boost (monopole 1.3, expected 1.36)
+in redshift space. Reference: Poisson points in the same box; 50 000 cells per set, two seeds.
+
+| mock | excess symmetry at fixed F | sd(ln V) |
+|---|---|---|
+| b = 1.2, real space | −0.45 ± 0.14 pp | 1.32 |
+| b = 1.2, linear redshift space | −0.58 ± 0.16 pp | 1.55 |
+| b = 1.2, redshift space + 300 km/s | −0.02 ± 0.13 pp | 1.27 |
+| b = 1.6, real space | −0.32 ± 0.14 pp | 1.55 |
+| b = 1.6, linear redshift space | −0.45 ± 0.16 pp | 1.79 |
+| b = 1.6, redshift space + 300 km/s | −0.06 ± 0.14 pp | 1.46 |
+| *SDSS (for comparison)* | *−1.2 … −2.0 pp* | *1.39* |
+
+A finer grid (210 Mpc box, cell 0.82 Mpc, six seeds of 27 000 cells) gives the same: −0.31 ± 0.11 / −0.64 ± 0.12 /
++0.14 ± 0.11 pp, so the grid does not wash anything out. The seed-to-seed scatter is ~1.5 times the binomial error,
+so all binomial errors here (SDSS included) should be read as ×1.5.
+
+The lognormal mocks reproduce the spread of cell volumes of SDSS (sd ln V 1.3–1.5 against 1.39), yet their topological
+deficit is 2–4 times smaller, and velocity dispersion washes it out altogether, as one would expect from the Tempel test,
+where compressing the groups made the SDSS deficit deeper. SDSS against the mocks with errors ×1.5: real space
+(Tempel `Distcor`, −2.0) vs −0.3 … −0.45: ≈ 3.5σ; redshift space (−1.2 … −1.5) vs −0.6 … 0.0: ≈ 2–3σ. A lognormal field has
+the right two-point function and a one-point distribution close to the real one, but not the higher-order structure
+(compact groups, filaments). So the deficit is most likely set by that structure, the toy Thomas clusters (−2.1) being
+the closest analogue; a proper test needs an N-body mock with halo occupation (Uchuu-SDSS), whose server
+(skun.iaa.es) timed out on 2026-12-14.
+
 **DESI DR1** (independent survey, official randoms with the real footprint) was the next step; the DESI public data server
 (data.desi.lbl.gov) returned 504 on 2026-12-14, to be retried.
 
 **Updated conclusion.** At a fixed number of faces, galaxy Voronoi cells look like the cells of a clustered but disordered
 point process: slightly less symmetric than random cells (−0.012 … −0.020 in the symmetric share), like toy cluster
-processes, and with no sign of local order. This holds in redshift space and with fingers of God suppressed, for all
+processes, and with no sign of local order. A lognormal ΛCDM mock with the same two-point function and the same spread of
+cell volumes gives only a third of the deficit (≈ 2–3.5σ apart), so the deficit seems to carry information beyond the
+power spectrum. This holds in redshift space and with fingers of God suppressed, for all
 luminosity thresholds and without close pairs. The statistic itself is sensitive: real repulsion would show up as
 +0.04. Literature check (arXiv, web search, Skydex; 2026-12-14): Voronoi volumes and face counts of galaxies are known,
 complete combinatorial types (Weinberg codes) of galaxy cells were not found; ADS not checked directly.

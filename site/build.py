@@ -279,7 +279,14 @@ def cosmic():
     d = ROOT / "cosmic-web" / "data"
     rb = json.loads((d / "robustness.json").read_text())
     lum = json.loads((d / "robustness_lum.json").read_text())
-    G, T, M, R = "#338ced", "#00a888", "#9aa3b5", "#e76624"
+    ln = json.loads((d / "robustness_lognormal.json").read_text())
+    G, T, M, R, P = "#338ced", "#00a888", "#9aa3b5", "#e76624", "#8a63d2"
+
+    def mock(ru, en, name):  # логнормальный ΛCDM-мок: сводка по зёрнам
+        s = ln["summary"][name]
+        n = sum(r["cells"] for k, r in ln["runs"].items() if k.rsplit("_seed", 1)[0] == name)
+        return {"name": L(ru, en), "v": rnd(100 * s["excess_sym"], 2), "e": rnd(100 * s["err"], 2), "n": n,
+                "color": P, "marker": "triangle", "hollow": False}
 
     def it(ru, en, r, color, marker="circle", hollow=False, key="vs_random"):
         e = r[key]
@@ -293,6 +300,9 @@ def cosmic():
         it("без пар ближе 3′", "no pairs < 3′", lum["M<-20.55_drop180arcsec"]["galaxies"], T, "square"),
         it("Tempel, как есть", "Tempel, as observed", rb["fog"]["redshift_space"], T, "square"),
         it("Tempel, без пальцев Бога", "Tempel, no FoG", rb["fog"]["fog_suppressed"], T, "square"),
+        mock("ΛCDM-мок, реальное", "ΛCDM mock, real space", "b1.2_real"),
+        mock("ΛCDM-мок, z-простр.", "ΛCDM mock, z-space", "b1.2_kaiser"),
+        mock("ΛCDM-мок, + пальцы Бога", "ΛCDM mock, + FoG", "b1.2_kaiser_fog300"),
         it("модель: кластеры", "model: clusters", rb["toy"]["thomas_mu5_s0.004"], M, "diamond", True, "vs_poisson"),
         it("модель: нити", "model: filaments", rb["toy"]["voronoi_web"], M, "diamond", True, "vs_poisson"),
         it("модель: отталкивание", "model: repulsion", rb["toy"]["rsa_phi0.30"], R, "diamond", False, "vs_poisson"),

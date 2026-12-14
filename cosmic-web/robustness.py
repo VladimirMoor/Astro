@@ -12,8 +12,12 @@
    дало бы избыток симметрии) и столкновения волокон: из каждой пары ближе 55" или 3' убирается одна галактика.
 4. env: где дефицит — терции по объёму среди ячеек с тем же F (и то же для модели Томаса против Пуассона).
 5. lop: перекос ячеек — смещение точки от центра масс ячейки; сравнение при одинаковых F и перекосе.
-Выход: data/robustness.json (1, 2), data/robustness_lum.json (3), data/robustness_env.json (4), data/robustness_lop.json (5).
-Запуск: python robustness.py [fog] [toy] | lum | env | lop
+6. lognormal: логнормальные моки с ΛCDM-спектром (CAMB, космология Uchuu/Planck) и линейным смещением b в
+   периодическом кубе с плотностью SDSS; положения в реальном пространстве, с линейными скоростями (Кайзер)
+   и с добавочной дисперсией скоростей (пальцы Бога); эталон — пуассоновские точки в том же кубе.
+Выход: data/robustness.json (1, 2), data/robustness_lum.json (3), data/robustness_env.json (4), data/robustness_lop.json (5),
+data/robustness_lognormal.json (6).
+Запуск: python robustness.py [fog] [toy] | lum | env | lop | lognormal [fine]
 """
 import json
 import pathlib
@@ -427,6 +431,132 @@ def lop_tests():
     return out
 
 
+# ---------- 6. логнормальные моки ----------
+PK_URL = "https://www.skiesanduniverses.org/resources/camb_uchuu_matterpower_z0.dat"
+H_UCHUU, OM_UCHUU = 0.6774, 0.3089
+Z_EFF = 0.066
+
+
+def sdss_density():
+    """Плотность объёмно-ограниченной выборки web.py, галактик на Мпк^3 (H0 = 70)."""
+    ra, dec, z, M = sdss_sample()
+    M_lim = web.M_LIM_APP - 5 * np.log10(web.D(web.Z_MAX) * (1 + web.Z_MAX) * 1e5)
+    n = int(np.sum(M < M_lim))
+    om = np.radians(web.RA[1] - web.RA[0]) * (np.sin(np.radians(web.DEC[1])) - np.sin(np.radians(web.DEC[0])))
+    return n / (om / 3 * (web.D(web.Z_MAX) ** 3 - web.D(web.Z_MIN) ** 3)), n
+
+
+def growth(z, om=OM_UCHUU):
+    """Линейный рост D(z)/D(0) и f(z) ≈ Ωm(z)^0.55."""
+    from scipy.integrate import quad
+    E = lambda a: np.sqrt(om / a ** 3 + 1 - om)  # noqa: E731
+    Dg = lambda a: 2.5 * om * E(a) * quad(lambda x: 1 / (x * E(x)) ** 3, 0, a)[0]  # noqa: E731
+    a = 1 / (1 + z)
+    omz = om / a ** 3 / E(a) ** 2
+    return Dg(a) / Dg(1.0), omz ** 0.55
+
+
+def matter_pk():
+    path = HERE / "data" / "camb_uchuu_matterpower_z0.dat"
+    if not path.exists():
+        import urllib.request
+        urllib.request.urlretrieve(PK_URL, path)
+    k, P = np.loadtxt(path, unpack=True)
+    h = H_UCHUU  # из h/Мпк и (Мпк/h)^3 в 1/Мпк и Мпк^3, как у web.py
+    return lambda q: np.exp(np.interp(np.log(np.maximum(q, 1e-8)), np.log(k * h), np.log(P / h ** 3)))
+
+
+def lognormal_mock(rng, nbar, bias, L_box=420.0, Ng=256, sigma_v=0.0):
+    """Логнормальный мок: поле exp(G) с корреляционной функцией b²ξ_lin(z), пуассоновская выборка,
+    смещения вдоль оси z на f·ψ_z (линейная теория, те же фазы) и гауссов разброс sigma_v (км/с).
+    Возвращает (реальные, кайзеровские, кайзер + дисперсия) положения в Мпк."""
+    pk = matter_pk()
+    Dz, f = growth(Z_EFF)
+    V, N3 = L_box ** 3, Ng ** 3
+    kx = 2 * np.pi * np.fft.fftfreq(Ng, L_box / Ng)
+    kz = 2 * np.pi * np.fft.rfftfreq(Ng, L_box / Ng)
+    KX, KY, KZ = np.meshgrid(kx, kx, kz, indexing="ij")
+    K = np.sqrt(KX ** 2 + KY ** 2 + KZ ** 2)
+    del KX, KY
+    Pm = pk(K) * Dz ** 2
+    Pm[0, 0, 0] = 0.0
+    xi = np.fft.irfftn(bias ** 2 * Pm, s=(Ng,) * 3, axes=(0, 1, 2)) * N3 / V
+    PG = np.fft.rfftn(np.log1p(np.maximum(xi, -0.999))).real * V / N3
+    del xi
+    PG = np.maximum(PG, 0.0)
+    PG[0, 0, 0] = 0.0
+    W = np.fft.rfftn(rng.standard_normal((Ng,) * 3))
+    G = np.fft.irfftn(W * np.sqrt(PG * N3 / V), s=(Ng,) * 3, axes=(0, 1, 2))
+    # линейное поле вещества с теми же фазами: δ_m(k) = G(k)·sqrt(P_m/P_G)
+    amp = np.where(PG > 0, np.sqrt(Pm * N3 / V), 0.0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        psi_k = np.where(K > 0, 1j * KZ / K ** 2, 0.0) * W * amp
+    psi = np.fft.irfftn(psi_k, s=(Ng,) * 3, axes=(0, 1, 2))
+    del psi_k, W, amp, PG, Pm, K, KZ
+    rho = np.exp(G - G.var() / 2)
+    cnt = rng.poisson(rho * nbar * V / N3)
+    idx = np.repeat(np.arange(N3), cnt.ravel())
+    ijk = np.stack(np.unravel_index(idx, (Ng,) * 3), axis=1)
+    X = (ijk + rng.random(ijk.shape)) * (L_box / Ng)
+    dz = f * psi.ravel()[idx]
+    Xk = X.copy()
+    Xk[:, 2] = (Xk[:, 2] + dz) % L_box
+    Xf = Xk.copy()
+    Xf[:, 2] = (Xf[:, 2] + rng.normal(0, sigma_v / web.H0, len(X))) % L_box
+    return X, Xk, Xf, {"growth": Dz, "f": f, "sigma_G": float(G.std()), "n": len(X)}
+
+
+def periodic_pad(X, L_box, pad):
+    """Точки куба плюс периодические копии в слое pad; ядро — индексы исходных точек."""
+    parts = [X]
+    for s in np.array(np.meshgrid([-1, 0, 1], [-1, 0, 1], [-1, 0, 1])).T.reshape(-1, 3):
+        if not s.any():
+            continue
+        Y = X + s * L_box
+        m = np.all((Y > -pad) & (Y < L_box + pad), axis=1)
+        parts.append(Y[m])
+    return np.vstack(parts)
+
+
+def lognormal_tests(seeds=(1, 2), n_core=50000, L_box=420.0, Ng=256, pad=50.0, variants=((1.2, 300.0), (1.6, 300.0))):
+    nbar, n_gal = sdss_density()
+    print(f"  SDSS: {n_gal} galaxies, nbar {nbar:.5f} /Mpc^3, mean separation {nbar ** (-1 / 3):.2f} Mpc")
+    out = {"nbar": nbar, "L_box": L_box, "grid_cell": L_box / Ng, "n_core": n_core, "runs": {}}
+    for seed in seeds:
+        rng = np.random.default_rng(100 + seed)
+        n_pois = rng.poisson(nbar * L_box ** 3)
+        sets = {"poisson": rng.random((n_pois, 3)) * L_box}
+        for b, sv in variants:
+            X, Xk, Xf, info = lognormal_mock(rng, nbar, b, L_box=L_box, Ng=Ng, sigma_v=sv)
+            out.setdefault("info", {})[f"b{b}_seed{seed}"] = info
+            sets[f"b{b}_real"], sets[f"b{b}_kaiser"], sets[f"b{b}_kaiser_fog{sv:.0f}"] = X, Xk, Xf
+        for name, X in sets.items():
+            t = time.time()
+            core = np.sort(np.random.default_rng(seed).choice(len(X), min(n_core, len(X)), replace=False))
+            r = cell_stats(periodic_pad(X, L_box, pad), core)
+            out["runs"][f"{name}_seed{seed}"] = r
+            print(f"  seed {seed} {name:22s} N {len(X):6d} cells {r['cells']:6d} F {r['mean_F']:.2f}±{r['sd_F']:.2f} sym {r['sym']:.3f} sd(lnV) {r['sd_log_volume']:.2f}  ({time.time() - t:.0f} s)", flush=True)
+    # избыток относительно пуассона того же зерна; затем сводка по зёрнам (обратные веса)
+    summ = {}
+    for key, r in out["runs"].items():
+        name, seed = key.rsplit("_seed", 1)
+        if name == "poisson":
+            continue
+        e = excess(r, out["runs"][f"poisson_seed{seed}"])
+        r["vs_poisson"] = e
+        summ.setdefault(name, []).append((e["excess_sym"], e["err"], r["sd_log_volume"], r["mean_F"]))
+    out["summary"] = {}
+    for name, v in summ.items():
+        v = np.array(v)
+        w = 1 / v[:, 1] ** 2
+        out["summary"][name] = {"excess_sym": float(np.sum(w * v[:, 0]) / w.sum()), "err": float(w.sum() ** -0.5),
+                                "sd_log_volume": float(v[:, 2].mean()), "mean_F": float(v[:, 3].mean()),
+                                "per_seed": v[:, 0].tolist()}
+        s = out["summary"][name]
+        print(f"  {name:22s} excess {100 * s['excess_sym']:+.2f} ± {100 * s['err']:.2f} pp  (seeds {', '.join(f'{100 * x:+.2f}' for x in s['per_seed'])})  sd(lnV) {s['sd_log_volume']:.2f}  F {s['mean_F']:.2f}")
+    return out
+
+
 if __name__ == "__main__":
     what = sys.argv[1:] or ["fog", "toy"]
     path = HERE / "data" / "robustness.json"
@@ -435,6 +565,13 @@ if __name__ == "__main__":
         res["fog"] = fog_test()
     if "toy" in what:
         res["toy"] = toy_tests()
+    if "lognormal" in what:
+        if "fine" in what:  # тот же мок с ячейкой сетки 0.82 Мпк вместо 1.64: малый куб, больше зёрен
+            r = lognormal_tests(seeds=(1, 2, 3, 4, 5, 6), n_core=30000, L_box=210.0, Ng=256, variants=((1.2, 300.0),))
+            (HERE / "data" / "robustness_lognormal_fine.json").write_text(json.dumps(r, indent=1))
+        else:
+            (HERE / "data" / "robustness_lognormal.json").write_text(json.dumps(lognormal_tests(), indent=1))
+        sys.exit(0)
     if "lop" in what:
         (HERE / "data" / "robustness_lop.json").write_text(json.dumps(lop_tests(), indent=1))
         sys.exit(0)
