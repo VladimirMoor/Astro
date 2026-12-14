@@ -6,6 +6,11 @@
 объём, полный комбинаторный тип (код Вайнберга, research/tissue/topology.py). То же для случайных точек
 в том же объёме и того же числа. Картинка: тонкий слой с галактиками и 2D-ячейками, цвет — плотность.
 Выход: data/web_summary.json, docs/img/cosmic-web.png
+
+Вход data/sdss_mgs.csv (не в git, ~11 МБ) — SkyServer DR17, SqlSearch с format=csv:
+  SELECT ra, dec, z, petroMag_r, extinction_r FROM SpecPhoto WHERE class='GALAXY' AND zWarning=0
+  AND z BETWEEN 0.02 AND 0.10 AND ra BETWEEN 130 AND 235 AND dec BETWEEN -2 AND 60 AND petroMag_r - extinction_r < 17.77
+(повторная загрузка 2026-12-14 даёт ту же объёмно-ограниченную выборку, 114 643 галактики).
 """
 import json
 import pathlib

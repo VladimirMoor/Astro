@@ -59,7 +59,9 @@
         box.innerHTML = `<canvas></canvas><div class="label"></div><div class="illus">${lang === "ru" ? (v.anim === "dust" ? "иллюстрация · масштаб сильно преувеличен" : "иллюстрация") : (v.anim === "dust" ? "illustration · greatly exaggerated" : "illustration")}</div>`;
         p.appendChild(box);
         viz.appendChild(p);
-        requestAnimationFrame(() => window.Anim[v.anim](box, lang));
+        // cosmic3d приходит отдельным модулем (three.js) и может загрузиться позже
+        const run = () => window.Anim[v.anim](box, lang);
+        requestAnimationFrame(() => (window.Anim[v.anim] ? run() : addEventListener(v.anim + "-ready", run, { once: true })));
       } else {
         const ch = document.createElement("div");
         p.appendChild(ch);
