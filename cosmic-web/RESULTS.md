@@ -94,6 +94,31 @@ which galaxies are Voronoi neighbours.
 angular repulsion. Removing one galaxy from every pair closer than 55″ (3 812 pairs) gives −0.011 ± 0.003; closer than 3′
 (32 027 pairs, 22 087 galaxies removed) gives −0.016 ± 0.003. The result does not depend on close pairs.
 
+**6. Where the deficit lives (environment).** `robustness.py env`, `data/robustness_env.json`. Galaxy cells (M_r < −20.55)
+are split into terciles by volume *among cells with the same F*; the random cells are split the same way.
+Even without clustering, symmetry depends on size at fixed F: large-for-their-F random cells are more often symmetric
+(+0.85 ± 0.26 pp), small ones less (−0.61 ± 0.26 pp). Comparing like with like:
+
+| tercile (volume at fixed F) | galaxies vs random cells of the same tercile | toy Thomas clusters vs Poisson, same tercile |
+|---|---|---|
+| small | +0.2 ± 0.5 pp | −1.2 ± 0.8 pp |
+| middle | −0.6 ± 0.5 pp | −1.7 ± 0.8 pp |
+| large | **−3.2 ± 0.5 pp** | −2.3 ± 0.8 pp |
+
+In SDSS the deficit sits in cells that are large for their face count; small-for-F galaxy cells look like random ones.
+In absolute volume (relative to the mean cell): dense regions (V < 0.37 ⟨V⟩, 15 249 cells) −1.5 ± 0.5 pp, intermediate
+−1.1 ± 0.3 pp, void-like cells (V > 1.65 ⟨V⟩, 3 458 cells) −0.2 ± 0.3 pp. The toy cluster process has a deficit in every
+tercile, so the SDSS pattern is only marginally different (1–2σ per tercile) and is not a clean discriminator.
+
+**7. Lopsided cells do not explain it.** `robustness.py lop`, `data/robustness_lop.json`. The offset of a galaxy from the
+centre of mass of its cell (in units of V^(1/3)) measures the local density gradient: median 0.39 for galaxies against
+0.20 for random points. Matching in F *and* in this offset (five bins by random-point quintiles) leaves the deficit
+unchanged: −1.27 ± 0.37 pp, negative in every bin. Galaxy cells are strongly lopsided, but the topological deficit is
+not a by-product of that.
+
+**DESI DR1** (independent survey, official randoms with the real footprint) was the next step; the DESI public data server
+(data.desi.lbl.gov) returned 504 on 2026-12-14, to be retried.
+
 **Updated conclusion.** At a fixed number of faces, galaxy Voronoi cells look like the cells of a clustered but disordered
 point process: slightly less symmetric than random cells (−0.012 … −0.020 in the symmetric share), like toy cluster
 processes, and with no sign of local order. This holds in redshift space and with fingers of God suppressed, for all

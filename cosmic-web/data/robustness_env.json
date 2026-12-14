@@ -1,0 +1,131 @@
+{
+ "all": {
+  "excess_sym": -0.011965680913712917,
+  "err": 0.002817578453720834,
+  "cells": 31888
+ },
+ "galaxies_small": {
+  "excess_sym": -0.008610821401581894,
+  "err": 0.00366551436107595,
+  "cells": 10628,
+  "median_lnV_rel": -2.0462444619486404
+ },
+ "random_small": {
+  "excess_sym": -0.006056726623891003,
+  "err": 0.0026034594052985593,
+  "cells": 11279
+ },
+ "galaxies_small_vs_random_small": {
+  "excess_sym": 0.0015864186111667837,
+  "err": 0.004852426468379589,
+  "cells": 10628
+ },
+ "galaxies_middle": {
+  "excess_sym": -0.009958654810083215,
+  "err": 0.003665404136705185,
+  "cells": 10626,
+  "median_lnV_rel": -0.7712051787879943
+ },
+ "random_middle": {
+  "excess_sym": -0.002491390220013747,
+  "err": 0.002603732338812394,
+  "cells": 11274
+ },
+ "galaxies_middle_vs_random_middle": {
+  "excess_sym": -0.005798492732468495,
+  "err": 0.004891765879904131,
+  "cells": 10626
+ },
+ "galaxies_large": {
+  "excess_sym": -0.017324163730347997,
+  "err": 0.003664626159449399,
+  "cells": 10634,
+  "median_lnV_rel": 0.2948083837697091
+ },
+ "random_large": {
+  "excess_sym": 0.008543225180016094,
+  "err": 0.002603731879416331,
+  "cells": 11284
+ },
+ "galaxies_large_vs_random_large": {
+  "excess_sym": -0.031646850935037434,
+  "err": 0.004866669850874298,
+  "cells": 10634
+ },
+ "abs_dense": {
+  "excess_sym": -0.014985138739500279,
+  "err": 0.004513429597349116,
+  "cells": 15249,
+  "frac": 0.4281019978969506,
+  "mean_F": 12.262879950875039
+ },
+ "abs_mid": {
+  "excess_sym": -0.011143075018611627,
+  "err": 0.0026634179242903725,
+  "cells": 13137,
+  "frac": 0.392534174553102,
+  "mean_F": 15.717988213233324
+ },
+ "abs_void": {
+  "excess_sym": -0.0017813125821751993,
+  "err": 0.0026765589703749157,
+  "cells": 3458,
+  "frac": 0.17936382754994742,
+  "mean_F": 20.84420342957643
+ },
+ "toy_thomas": {
+  "all": {
+   "excess_sym": -0.021140464651294936,
+   "err": 0.004513467261117221,
+   "cells": 10917
+  },
+  "galaxies_small": {
+   "excess_sym": -0.021251904803081572,
+   "err": 0.005912934003465486,
+   "cells": 3640,
+   "median_lnV_rel": -0.9752898276587985
+  },
+  "random_small": {
+   "excess_sym": -0.008499166583059407,
+   "err": 0.004415084884202902,
+   "cells": 3962
+  },
+  "galaxies_small_vs_random_small": {
+   "excess_sym": -0.012261716750685206,
+   "err": 0.007503641039327771,
+   "cells": 3464
+  },
+  "galaxies_middle": {
+   "excess_sym": -0.02665836644376717,
+   "err": 0.005909521019651661,
+   "cells": 3634,
+   "median_lnV_rel": -0.25386923448538035
+  },
+  "random_middle": {
+   "excess_sym": -0.00222828598945738,
+   "err": 0.004415858166613965,
+   "cells": 3956
+  },
+  "galaxies_middle_vs_random_middle": {
+   "excess_sym": -0.016773351545433992,
+   "err": 0.007742150542962842,
+   "cells": 3459
+  },
+  "galaxies_large": {
+   "excess_sym": -0.015524846406346406,
+   "err": 0.005909811147261206,
+   "cells": 3643,
+   "median_lnV_rel": 0.31340672894829247
+  },
+  "random_large": {
+   "excess_sym": 0.010713262071703157,
+   "err": 0.00441487298239096,
+   "cells": 3966
+  },
+  "galaxies_large_vs_random_large": {
+   "excess_sym": -0.023152195200149623,
+   "err": 0.00787305035894706,
+   "cells": 3467
+  }
+ }
+}

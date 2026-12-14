@@ -10,7 +10,10 @@
 сводка — избыток симметрии относительно пуассоновского эталона, взвешенный по распределению F самой выборки.
 3. Пороги по яркости M_r < −20.55 … −22 (у ярких галактик возможно «исключение гало» — отталкивание, которое
    дало бы избыток симметрии) и столкновения волокон: из каждой пары ближе 55" или 3' убирается одна галактика.
-Выход: data/robustness.json (1, 2), data/robustness_lum.json (3)
+4. env: где дефицит — терции по объёму среди ячеек с тем же F (и то же для модели Томаса против Пуассона).
+5. lop: перекос ячеек — смещение точки от центра масс ячейки; сравнение при одинаковых F и перекосе.
+Выход: data/robustness.json (1, 2), data/robustness_lum.json (3), data/robustness_env.json (4), data/robustness_lop.json (5).
+Запуск: python robustness.py [fog] [toy] | lum | env | lop
 """
 import json
 import pathlib
@@ -297,6 +300,133 @@ def lum_tests():
     return out
 
 
+# ---------- 4. где дефицит: симметрия в зависимости от размера ячейки ----------
+def cell_table(P, core, lopsided=None):
+    """По ячейке: F, симметрична ли, ln объёма (только разрешённые ячейки с конечным объёмом)."""
+    G = face_graphs_from_delaunay(P, set(np.asarray(core).tolist()))
+    keys = list(G.keys())
+    cls = classify(G)
+    vor = Voronoi(P)
+    F, S, LV = [], [], []
+    for i, c in zip(keys, cls):
+        reg = vor.regions[vor.point_region[i]]
+        if not c or -1 in reg or not reg:
+            continue
+        h = ConvexHull(vor.vertices[reg])
+        F.append(c["F"]); S.append(c["sym"] > 1); LV.append(np.log(h.volume))
+        if lopsided is not None:  # смещение точки от центра масс ячейки в единицах V^(1/3)
+            X = h.points[h.simplices]
+            ref = h.points[h.vertices].mean(0)
+            w = np.abs(np.einsum("ij,ij->i", X[:, 0] - ref, np.cross(X[:, 1] - ref, X[:, 2] - ref))) / 6
+            cen = ((X.sum(1) + ref) / 4 * w[:, None]).sum(0) / w.sum()
+            lopsided.append(np.linalg.norm(P[i] - cen) / h.volume ** (1 / 3))
+    return np.array(F), np.array(S), np.array(LV)
+
+
+def env_tests():
+    """Ячейки галактик делятся на три группы по объёму относительно ячеек с тем же F (малые — скопления,
+    большие — пустоты); для каждой — избыток симметрии над случайными точками при том же F. То же деление
+    у самих случайных точек показывает, насколько симметрия зависит от размера и без скучивания."""
+    ra, dec, z, M = sdss_sample()
+    sel = M < -20.55
+    r, d, zz = ra[sel], dec[sel], z[sel]
+    core = np.where(web.in_core(r, d, zz))[0]
+    Pr, core_r = matched_random(len(r), 100)
+    out = env_split(cell_table(web.xyz(r, d, web.D(zz)), core), cell_table(Pr, core_r))
+    # то же для модельного кластерного процесса против пуассоновского
+    rng = np.random.default_rng(7)
+    Pp = poisson(rng); Pt = thomas(rng, 5, 0.004)
+    toy = env_split(cell_table(Pt, core_of(Pt)), cell_table(Pp, core_of(Pp)))
+    out["toy_thomas"] = {k: v for k, v in toy.items() if not k.startswith("abs_")}
+    for k, v in out["toy_thomas"].items():
+        print(f"  toy {k:32s} excess {100 * v['excess_sym']:+.2f} ± {100 * v['err']:.2f} pp  cells {v['cells']}", flush=True)
+    return out
+
+
+def env_split(gal, rnd):
+    (Fg, Sg, Vg), (Fr, Sr, Vr) = gal, rnd
+    Vmean = np.log(np.exp(Vg).mean())
+
+    def tercile(F, V):
+        t = np.zeros(len(F), int)
+        for f in np.unique(F):
+            m = F == f
+            if m.sum() < 9:
+                t[m] = -1
+                continue
+            q = np.quantile(V[m], [1 / 3, 2 / 3])
+            t[m] = np.digitize(V[m], q)
+        return t
+    tg, tr = tercile(Fg, Vg), tercile(Fr, Vr)
+
+    def exc(Fa, Sa, Fb, Sb):
+        num = var = tot = 0.0
+        for f in range(8, 21):
+            a, b = Sa[Fa == f], Sb[Fb == f]
+            if len(a) < 30 or len(b) < 30:
+                continue
+            p0 = b.mean()
+            num += len(a) * (a.mean() - p0)
+            var += len(a) * p0 * (1 - p0) + len(a) ** 2 * p0 * (1 - p0) / len(b)
+            tot += len(a)
+        return {"excess_sym": num / tot, "err": float(np.sqrt(var)) / tot, "cells": int(tot)}
+    out = {"all": exc(Fg, Sg, Fr, Sr)}
+    names = ["small", "middle", "large"]
+    for k, nm in enumerate(names):
+        out["galaxies_" + nm] = exc(Fg[tg == k], Sg[tg == k], Fr, Sr)
+        out["galaxies_" + nm]["median_lnV_rel"] = float(np.median(Vg[tg == k]) - Vmean)
+        out["random_" + nm] = exc(Fr[tr == k], Sr[tr == k], Fr, Sr)
+        out["galaxies_" + nm + "_vs_random_" + nm] = exc(Fg[tg == k], Sg[tg == k], Fr[tr == k], Sr[tr == k])
+    # абсолютные окна по объёму (а не терции внутри F): плотные области и пустоты
+    for nm, lo, hi in (("dense", -9, -1.0), ("mid", -1.0, 0.5), ("void", 0.5, 9)):
+        m = (Vg - Vmean >= lo) & (Vg - Vmean < hi)
+        out["abs_" + nm] = exc(Fg[m], Sg[m], Fr, Sr)
+        out["abs_" + nm]["frac"] = float(m.mean())
+        out["abs_" + nm]["mean_F"] = float(Fg[m].mean())
+    for k, v in out.items():
+        print(f"  {k:36s} excess {100 * v['excess_sym']:+.2f} ± {100 * v['err']:.2f} pp  cells {v['cells']}", flush=True)
+    return out
+
+
+def lop_tests():
+    """Перекос ячеек: смещение галактики от центра масс её ячейки (в единицах V^(1/3)). Если дефицит симметрии
+    вызван перекосом от градиентов плотности, то при одинаковом перекосе галактики не отличаются от случайных."""
+    ra, dec, z, M = sdss_sample()
+    sel = M < -20.55
+    r, d, zz = ra[sel], dec[sel], z[sel]
+    core = np.where(web.in_core(r, d, zz))[0]
+    og, orr = [], []
+    Fg, Sg, Vg = cell_table(web.xyz(r, d, web.D(zz)), core, og)
+    Pr, core_r = matched_random(len(r), 100)
+    Fr, Sr, Vr = cell_table(Pr, core_r, orr)
+    og, orr = np.array(og), np.array(orr)
+    edges = np.quantile(orr, [0, .2, .4, .6, .8, 1.0])
+    edges[0], edges[-1] = 0, 9
+    out = {"median_offset": {"galaxies": float(np.median(og)), "random": float(np.median(orr))},
+           "quantiles_galaxies": np.quantile(og, [.1, .25, .5, .75, .9]).tolist(),
+           "quantiles_random": np.quantile(orr, [.1, .25, .5, .75, .9]).tolist(), "bins": []}
+    tot_num = tot_var = tot_n = 0.0
+    for k in range(5):
+        mg = (og >= edges[k]) & (og < edges[k + 1]); mr = (orr >= edges[k]) & (orr < edges[k + 1])
+        num = var = n = 0.0
+        for f in range(8, 21):
+            a, b = Sg[mg & (Fg == f)], Sr[mr & (Fr == f)]
+            if len(a) < 20 or len(b) < 20:
+                continue
+            p0 = b.mean()
+            num += len(a) * (a.mean() - p0); var += len(a) * p0 * (1 - p0) + len(a) ** 2 * p0 * (1 - p0) / len(b); n += len(a)
+        out["bins"].append({"offset": [float(edges[k]), float(edges[k + 1])], "frac_galaxies": float(mg.mean()),
+                            "sym_random": float(Sr[mr].mean()), "sym_galaxies": float(Sg[mg].mean()),
+                            "excess_sym": num / n, "err": float(np.sqrt(var)) / n, "cells": int(n)})
+        tot_num += num; tot_var += var; tot_n += n
+    out["matched"] = {"excess_sym": tot_num / tot_n, "err": float(np.sqrt(tot_var)) / tot_n}
+    print("  median offset galaxies %.3f random %.3f" % (out["median_offset"]["galaxies"], out["median_offset"]["random"]))
+    for b in out["bins"]:
+        print(f"  offset {b['offset'][0]:.3f}-{b['offset'][1]:.3f}: galaxies {100 * b['frac_galaxies']:.0f}%  excess {100 * b['excess_sym']:+.2f} ± {100 * b['err']:.2f} pp")
+    print(f"  matched in F and offset: {100 * out['matched']['excess_sym']:+.2f} ± {100 * out['matched']['err']:.2f} pp")
+    return out
+
+
 if __name__ == "__main__":
     what = sys.argv[1:] or ["fog", "toy"]
     path = HERE / "data" / "robustness.json"
@@ -305,6 +435,12 @@ if __name__ == "__main__":
         res["fog"] = fog_test()
     if "toy" in what:
         res["toy"] = toy_tests()
+    if "lop" in what:
+        (HERE / "data" / "robustness_lop.json").write_text(json.dumps(lop_tests(), indent=1))
+        sys.exit(0)
+    if "env" in what:
+        (HERE / "data" / "robustness_env.json").write_text(json.dumps(env_tests(), indent=1))
+        sys.exit(0)
     if "lum" in what:  # отдельный файл, чтобы не мешать параллельному запуску fog/toy
         lp = HERE / "data" / "robustness_lum.json"
         lp.write_text(json.dumps(lum_tests(), indent=1))
