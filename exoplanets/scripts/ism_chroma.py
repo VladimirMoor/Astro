@@ -135,8 +135,12 @@ def pcov(V, lim):
     return np.cov(V[k].T), int((~k).sum())
 
 
-def pairs(name, e_hi, e_lo, d_min, poe_min=5.0, seed=0):
-    """Пары как в matched_test: тот же G (±0,1) и наблюдаемый BP−RP (±0,05), без повторов."""
+MATCH_OBS = (("phot_g_mean_mag", 0.1), ("bp_rp", 0.05))
+
+
+def pairs(name, e_hi, e_lo, d_min, poe_min=5.0, seed=0, match=MATCH_OBS):
+    """Пары как в matched_test: по умолчанию тот же G (±0,1) и наблюдаемый BP−RP (±0,05), без повторов.
+    match — другие признаки и допуски, например истинная Teff и log g (GSP-Phot)."""
     from scipy.spatial import cKDTree
     s, _ = load_joined(name)
     t3 = dict(np.load(CACHE / f"{name}_trends3.npz"))
@@ -151,9 +155,9 @@ def pairs(name, e_hi, e_lo, d_min, poe_min=5.0, seed=0):
     E = s["ebpminrp"]
     base = (has & np.all(np.isfinite(V), axis=1) & (s["ipd_frac_multi_peak"] < 5) & (s["var"] != "VARIABLE")
             & (s["parallax_over_error"] > poe_min) & (s["dist"] > d_min)
-            & np.isfinite(s["bp_rp"]) & np.isfinite(s["phot_g_mean_mag"]))
+            & np.all([np.isfinite(s[k]) for k, _ in match], axis=0))
     hi, lo = np.flatnonzero(base & (E > e_hi)), np.flatnonzero(base & (E < e_lo))
-    X = np.c_[s["phot_g_mean_mag"] / 0.1, s["bp_rp"] / 0.05]
+    X = np.column_stack([s[k] / tol for k, tol in match])
     tree = cKDTree(X[lo])
     rng = np.random.default_rng(seed)
     used = np.zeros(len(lo), bool)
@@ -174,9 +178,9 @@ def colour_of(C):
     return C[0, 1] / C[1, 1], C[2, 1] / C[1, 1]
 
 
-def stack(name, nboot=300, seed=1, clip=8.0):
+def stack(name, nboot=300, seed=1, clip=8.0, match=MATCH_OBS):
     e_hi, e_lo, d_min = FIELDS[name]
-    s, V, a, b = pairs(name, e_hi, e_lo, d_min)
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=match)
     # порог выбросов — общий для обеих групп: clip робастных сигм по объединению пар
     lim = clip * np.array([robust_sd(np.r_[V[a, i], V[b, i]]) for i in range(3)])
     (Chi, nhi), (Clo, nlo) = pcov(V[a], lim), pcov(V[b], lim)
