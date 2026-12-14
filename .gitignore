@@ -10,3 +10,5 @@ __pycache__/
 
 # SDSS galaxy catalogue (re-download: cosmic-web/web.py docstring)
 cosmic-web/data/sdss_mgs.csv
+# Tempel et al. 2017 group catalogue extract (re-download: cosmic-web/RESULTS.md)
+cosmic-web/data/tempel/

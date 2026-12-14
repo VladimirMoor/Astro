@@ -184,15 +184,17 @@
   function dotsTable(spec, lang) {
     const t = document.createElement("table");
     t.className = "data";
-    t.innerHTML = `<tr><th></th><th>${lang === "ru" ? "отношение" : "ratio"}</th><th>±</th><th>${lang === "ru" ? "пар" : "pairs"}</th></tr>` +
-      spec.items.map(it => `<tr><td>${tr(it.name, lang)}</td><td>${fmt(it.v, 2, lang)}</td><td>${fmt(it.e, 2, lang)}</td><td>${it.n}</td></tr>`).join("");
+    const dec = spec.dec ?? 2;
+    t.innerHTML = `<tr><th></th><th>${spec.vhead ? tr(spec.vhead, lang) : (lang === "ru" ? "отношение" : "ratio")}</th><th>±</th><th>${spec.unit ? tr(spec.unit, lang) : (lang === "ru" ? "пар" : "pairs")}</th></tr>` +
+      spec.items.map(it => `<tr><td>${tr(it.name, lang)}</td><td>${fmt(it.v, dec, lang)}</td><td>${fmt(it.e, dec, lang)}</td><td>${it.n}</td></tr>`).join("");
     return t;
   }
 
   function dots(root, spec, lang) {
     root.innerHTML = "";
     root.classList.add("chart");
-    const W = width(root), rowH = 34, m = { l: W < 480 ? 132 : 150, r: 60, t: 8, b: 56 }, H = m.t + m.b + rowH * spec.items.length;
+    const W = width(root), rowH = 34, narrowN = spec.unit && W < 560, m = { l: W < 480 ? 132 : (spec.labelW || 150), r: narrowN ? 16 : (spec.unit ? 90 : 60), t: 8, b: 56 }, H = m.t + m.b + rowH * spec.items.length;
+    const dec = spec.dec ?? 2, unit = spec.unit ? tr(spec.unit, lang) : (lang === "ru" ? "пар" : "pairs");
     const sx = v => m.l + (v - spec.min) / (spec.max - spec.min) * (W - m.l - m.r);
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
     const ax = el("g", { class: "axis" }, svg);
@@ -213,11 +215,11 @@
       el("line", { x1: sx(it.v - it.e), x2: sx(it.v + it.e), y1: y, y2: y, stroke: it.color, "stroke-width": 2.2 }, svg);
       const mk = marker(svg, it.marker, sx(it.v), y, 6.5, it.color, it.hollow);
       mk.classList.add("pt");
-      el("text", { x: sx(Math.min(it.v + it.e, spec.max)) + 10, y: y + 4, class: "tick" }, svg).textContent = `${it.n} ${lang === "ru" ? "пар" : "pairs"}`;
+      if (!narrowN) el("text", { x: sx(Math.min(it.v + it.e, spec.max)) + 10, y: y + 4, class: "tick" }, svg).textContent = `${lang === "en" ? String(it.n).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : String(it.n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${unit}`;
       const hit = el("rect", { x: m.l, y: y - rowH / 2, width: W - m.l - m.r, height: rowH, fill: "transparent" }, svg);
       hit.addEventListener("mouseenter", () => {
         const b = svg.getBoundingClientRect(), k = W / b.width;
-        tip.textContent = tr(spec.tip, lang).replace("{name}", tr(it.name, lang)).replace("{v}", fmt(it.v, 2, lang)).replace("{e}", fmt(it.e, 2, lang)).replace("{n}", it.n);
+        tip.textContent = tr(spec.tip, lang).replace("{name}", tr(it.name, lang)).replace("{v}", fmt(it.v, dec, lang)).replace("{e}", fmt(it.e, dec, lang)).replace("{n}", it.n);
         tip.style.left = sx(it.v) / k + "px"; tip.style.top = y / k + "px"; tip.classList.add("on");
       });
       hit.addEventListener("mouseleave", () => tip.classList.remove("on"));

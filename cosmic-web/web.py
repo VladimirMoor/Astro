@@ -5,7 +5,7 @@
 (триангуляция Делоне), считаются только ячейки глубоко внутри обзора. Для каждой: число граней F,
 объём, полный комбинаторный тип (код Вайнберга, research/tissue/topology.py). То же для случайных точек
 в том же объёме и того же числа. Картинка: тонкий слой с галактиками и 2D-ячейками, цвет — плотность.
-Выход: data/web_summary.json, docs/img/cosmic-web.png
+Выход: data/web_summary.json (картинка слоя с --picture: data/cosmic-web.png)
 
 Вход data/sdss_mgs.csv (не в git, ~11 МБ) — SkyServer DR17, SqlSearch с format=csv:
   SELECT ra, dec, z, petroMag_r, extinction_r FROM SpecPhoto WHERE class='GALAXY' AND zWarning=0
@@ -22,7 +22,7 @@ from scipy.integrate import quad
 from scipy.spatial import ConvexHull, Delaunay, Voronoi
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "tissue"))
+sys.path.insert(0, str(HERE))
 from topology import classify, face_graphs_from_delaunay  # noqa: E402
 
 H0, OM = 70.0, 0.3
@@ -141,4 +141,5 @@ if __name__ == "__main__":
     core_r = np.where(in_core(ra_r, dec_r, Zof(d_r)))[0]
     res["random"] = analyse(Pr, core_r, "random")
     (HERE / "data" / "web_summary.json").write_text(json.dumps(res, indent=1))
-    picture(P, ra, dec, z, HERE.parents[1] / "docs" / "img" / "cosmic-web.png")
+    if "--picture" in sys.argv:
+        picture(P, ra, dec, z, HERE / "data" / "cosmic-web.png")

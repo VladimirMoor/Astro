@@ -259,11 +259,42 @@ IMAGES = {
 }
 
 
+def cosmic():
+    """Избыток доли симметричных ячеек при том же числе граней: галактики SDSS, проверки и модельные процессы."""
+    d = ROOT / "cosmic-web" / "data"
+    rb = json.loads((d / "robustness.json").read_text())
+    lum = json.loads((d / "robustness_lum.json").read_text())
+    G, T, M, R = "#338ced", "#00a888", "#9aa3b5", "#e76624"
+
+    def it(ru, en, r, color, marker="circle", hollow=False, key="vs_random"):
+        e = r[key]
+        return {"name": L(ru, en), "v": rnd(100 * e["excess_sym"], 2), "e": rnd(100 * e["err"], 2), "n": r["cells"],
+                "color": color, "marker": marker, "hollow": hollow}
+    items = [
+        it("SDSS, M < −20,55", "SDSS, M < −20.55", lum["M<-20.55"]["galaxies"], G),
+        it("SDSS, M < −21", "SDSS, M < −21", lum["M<-21.0"]["galaxies"], G),
+        it("SDSS, M < −21,5", "SDSS, M < −21.5", lum["M<-21.5"]["galaxies"], G),
+        it("SDSS, M < −22", "SDSS, M < −22", lum["M<-22.0"]["galaxies"], G),
+        it("без пар ближе 3′", "no pairs < 3′", lum["M<-20.55_drop180arcsec"]["galaxies"], T, "square"),
+        it("Tempel, как есть", "Tempel, as observed", rb["fog"]["redshift_space"], T, "square"),
+        it("Tempel, без пальцев Бога", "Tempel, no FoG", rb["fog"]["fog_suppressed"], T, "square"),
+        it("модель: кластеры", "model: clusters", rb["toy"]["thomas_mu5_s0.004"], M, "diamond", True, "vs_poisson"),
+        it("модель: нити", "model: filaments", rb["toy"]["voronoi_web"], M, "diamond", True, "vs_poisson"),
+        it("модель: отталкивание", "model: repulsion", rb["toy"]["rsa_phi0.30"], R, "diamond", False, "vs_poisson"),
+    ]
+    return {"web_sym": {"type": "dots", "items": items, "ref": 0, "min": -3.5, "max": 5, "dec": 1, "labelW": 210,
+                        "vhead": L("избыток, п.п.", "excess, pp"), "unit": L("ячеек", "cells"),
+                        "x": {"label": L("избыток доли симметричных ячеек над случайными точками при том же числе граней, процентные пункты",
+                                         "excess share of symmetric cells over random points at the same number of faces, percentage points")},
+                        "tip": L("{name}: {v} ± {e} п.п. ({n} ячеек)", "{name}: {v} ± {e} pp ({n} cells)")}}  # FoG = fingers of God
+
+
 def main():
     charts = {}
     charts.update(dust())
     charts.update(kepler())
     charts.update(gaia())
+    charts.update(cosmic())
     (SITE / "data").mkdir(exist_ok=True)
     json.dump(charts, open(SITE / "data" / "charts.json", "w"), ensure_ascii=False, separators=(",", ":"))
     (SITE / "img").mkdir(exist_ok=True)
