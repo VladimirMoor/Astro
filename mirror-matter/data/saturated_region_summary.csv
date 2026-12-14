@@ -1,0 +1,17 @@
+part,cls,n
+WD sequence,binary,1
+WD sequence,not in SIMBAD,9
+WD sequence,"star, no spectral type",41
+WD sequence,white dwarf,3681
+WD sequence,white dwarf candidate (no spectrum),55
+hot gap,binary,3
+hot gap,cataclysmic / interacting,2
+hot gap,hot subdwarf,1
+hot gap,not in SIMBAD,1
+hot gap,star with spectral type,3
+hot gap,"star, no spectral type",5
+hot gap,white dwarf,253
+hot gap,white dwarf candidate (no spectrum),1
+near main sequence,binary,18
+near main sequence,star with spectral type,33
+near main sequence,"star, no spectral type",32
