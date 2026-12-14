@@ -83,3 +83,5 @@ results/kepler603/nested_samples_v3hi.csv
 results/kepler603/nested_samples_v3lo.csv
 results/kepler603/ridge_chain_*.npz
 results/kepler603/ridge_*.log
+results/gaia_dr4/koi_hosts/nss_*_kepler_field.csv
+data/tess_troi/

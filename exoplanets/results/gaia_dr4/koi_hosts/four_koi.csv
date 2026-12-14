@@ -1,0 +1,5 @@
+kepoi_name,kepler_name,koi_disposition,koi_pdisposition,koi_score,koi_fpflag_nt,koi_fpflag_ss,koi_fpflag_co,koi_fpflag_ec,koi_period,koi_time0bk,koi_depth,koi_duration,koi_prad,koi_impact,koi_srad,koi_model_snr,kepid
+"K01154.01",,"CANDIDATE","CANDIDATE",0.8710,0,0,0,0,6.810823723,136.04667,14446.8,7.98574,26.06,0.57,2.0790,1441.90,10295951
+"K02677.01",,"CANDIDATE","CANDIDATE",0.9990,0,0,0,0,237.787237,196.97103,1627.7,10.509,9.91,0.947,1.8530,92.30,9958387
+"K04024.01","Kepler-1541 b","CONFIRMED","CANDIDATE",0.9880,0,0,0,0,8.40693068,133.42739,167.1,1.866,1.95,0.015,1.5330,6.80,10714072
+"K05850.01",,"CANDIDATE","CANDIDATE",,0,0,0,0,303.226376,344.05409,1464,1.802,3.66,0.1097,0.9550,12.70,10991389
