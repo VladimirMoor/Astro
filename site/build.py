@@ -84,10 +84,10 @@ def dust():
                        "points": [[rnd(sm[key]["rp_g"], 3), rnd(sm[key]["bp_g"], 3), None]]})
     chroma.append({"name": L("серое изменение (без цвета)", "grey change (no colour)"), "color": "#c3c8de", "marker": "x", "r": 8,
                    "points": [[1.0, 1.0, None]]})
-    fx = json.load(open(d / "dx_fit_teffd.json"))  # пары той же G, Teff, log g и расстояния
-    tests = json.load(open(d / "dx_fit_tests_teffd.json"))
-    fa = fx["fit_all"]
-    beta, gam = fa["beta"], fa["gamma"]
+    fx = json.load(open(d / "dx_fit_teff.json"))  # пары той же G, Teff, log g; подгонка с амплитудой на бин E
+    tests = json.load(open(d / "dx_fit_tests_teff.json"))
+    fa = fx["fit_groups"]
+    beta = fa["beta"]
     dxfit = []
     for name, ru, en, col, mk in CLOUDS:
         rr = sorted([r for r in fx["cells"] if r["name"] == name], key=lambda r: r["dx"])
@@ -95,7 +95,7 @@ def dust():
             continue
         pts = []
         for r in rr:
-            nrm = fa["A"][name] * (r["E"] / 0.7) ** (2 * gam)
+            nrm = fa["A"][f"{name}|{r['e_bin']}"]
             pts.append([rnd(r["dx"], 2), rnd(r["D"] / nrm, 3), rnd(r["D_err"] / nrm, 3), r["n"]])
         dxfit.append({"name": L(ru, en), "color": col, "marker": mk, "points": pts})
     a_med = float(np.median(list(fa["A"].values())))
@@ -119,7 +119,7 @@ def dust():
                      "y": {"label": yl, "min": 0, "max": 1.9}, "series": env_series,
                      "xfmt": 2, "yfmt": 2, "tip": L("{name}: E = {x}, разброс {y} ± {e} ммаг/год, звёзд {n}", "{name}: E = {x}, spread {y} ± {e} mmag/yr, {n} stars")},
         "dust_dx": {"type": "xy", "height": 400, "x": {"label": L("смещение луча зрения в облаке за 5,5 года Δx, а.е.", "sightline shift through the cloud in 5.5 yr Δx, AU"), "min": 0, "max": 32},
-                    "y": {"label": L("вклад пыли (1 при Δx = 15 а.е.)", "dust contribution (1 at Δx = 15 AU)"), "min": -0.6, "max": 3.2},
+                    "y": {"label": L("вклад пыли (1 при Δx = 15 а.е.)", "dust contribution (1 at Δx = 15 AU)"), "min": -0.3, "max": 3.0},
                     "series": dxfit, "xfmt": 1, "yfmt": 2,
                     "tip": L("{name}: Δx = {x} а.е., вклад {y} ± {e}, пар {n}", "{name}: Δx = {x} AU, contribution {y} ± {e}, {n} pairs")},
         "dust_ratio": {"type": "dots", "items": dots, "ref": 1.0, "min": 0.5, "max": 3.7,

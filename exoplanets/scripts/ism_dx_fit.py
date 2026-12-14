@@ -40,6 +40,8 @@ if "match=teffd" in ARGS:  # + то же расстояние (±15%)
     dtol = float(next((x.split("=")[1] for x in ARGS if x.startswith("dtol=")), 0.06))  # допуск по lg(расстояния)
     MATCH, SUFFIX = MATCH_INTR + (("logdist", dtol),), "_teffd" if dtol == 0.06 else f"_teffd{dtol:g}"
 ARGS = [a for a in ARGS if not a.startswith("dtol=")]
+if "match=teffpm" in ARGS:  # + то же собственное движение (±1 мсд/год по каждой оси): тот же Δx и та же кинематика
+    MATCH, SUFFIX = MATCH_INTR + (("pmra", 1.0), ("pmdec", 1.0)), "_teffpm"
 ARGS = [a for a in ARGS if not a.startswith("match=")]
 
 
@@ -93,7 +95,7 @@ def cells(name, nboot=200, seed=2, clip=8.0, pm_cloud=None, est="var", dist=None
             for _ in range(nboot):
                 j = rng.integers(0, len(ga), len(ga))
                 bs.append(cv(ga[j], lim) - cv(gb[j], lim))
-            out.append({"name": name, "n": int(m.sum()), "E": float(np.median(E[a][m])), "dx": float(np.median(dx[a][m])),
+            out.append({"name": name, "e_bin": i, "n": int(m.sum()), "E": float(np.median(E[a][m])), "E_partner": float(np.median(E[b][m])), "dx": float(np.median(dx[a][m])),
                         "dx_partner": float(np.median(dx[b][m])), "D": D, "D_err": float(np.std(bs)),
                         "var_lo": cv(gb, lim)})
     return out
@@ -131,6 +133,32 @@ def fit(rows, names, fix_gamma=None, beta_per_cloud=False):
     if fix_gamma is None:
         out["gamma"], out["gamma_err"] = float(res.x[-1]), float(err[-1])
     out["A"] = {n: float(np.exp(res.x[i])) for n, i in idx.items()}
+    return out
+
+
+def fit_groups(rows, floor=False):
+    """D = A_(облако, бин E) · [(Δx/15)^(2β) + f]: амплитуда своя у каждого бина E, закон по E не нужен."""
+    g = [(r["name"], r["e_bin"]) for r in rows]
+    ug = sorted(set(g))
+    gi = np.array([ug.index(x) for x in g])
+    dx = np.array([r["dx"] for r in rows])
+    D = np.array([r["D"] for r in rows])
+    e = np.array([r["D_err"] for r in rows])
+    k = len(ug)
+
+    def res(p):
+        return (np.exp(p[gi]) * ((dx / 15) ** (2 * p[k]) + (p[k + 1] if floor else 0.0)) - D) / e
+    p0 = np.r_[np.full(k, np.log(0.3)), 0.6] if not floor else np.r_[np.full(k, np.log(0.3)), 0.6, 0.0]
+    lo = np.r_[np.full(k, -10.0), -2.0] if not floor else np.r_[np.full(k, -10.0), -2.0, -0.9]
+    hi = np.r_[np.full(k, 5.0), 3.0] if not floor else np.r_[np.full(k, 5.0), 3.0, 5.0]
+    r = least_squares(res, p0, bounds=(lo, hi))
+    chi = float((r.fun ** 2).sum())
+    dof = len(D) - len(p0)
+    err = np.sqrt(np.diag(np.linalg.pinv(r.jac.T @ r.jac)) * max(chi / dof, 1.0))
+    out = {"beta": float(r.x[k]), "beta_err": float(err[k]), "chi2": chi, "dof": dof, "groups": len(ug)}
+    out["A"] = {f"{n}|{e}": float(np.exp(r.x[i])) for i, (n, e) in enumerate(ug)}
+    if floor:
+        out["floor"], out["floor_err"] = float(r.x[k + 1]), float(err[k + 1])
     return out
 
 
@@ -189,10 +217,13 @@ elif __name__ == "__main__":
            "fit_all": fit(rows, names),
            "fit_gamma1": fit(rows, names, fix_gamma=1.0),
            "fit_no_orion": fit([r for r in rows if r["name"] != "orionA"], [n for n in names if n != "orionA"]),
-           "fit_beta_per_cloud": fit(rows, names, fix_gamma=1.0, beta_per_cloud=True)}
+           "fit_beta_per_cloud": fit(rows, names, fix_gamma=1.0, beta_per_cloud=True),
+           "fit_groups": fit_groups(rows), "fit_groups_floor": fit_groups(rows, floor=True)}
     for k in ("fit_all", "fit_gamma1", "fit_no_orion"):
         f = res[k]
         print(k, f"beta {f['beta']:.3f} ± {f['beta_err']:.3f}", f"gamma {f.get('gamma', 1):.2f} ± {f.get('gamma_err', 0):.2f}",
               f"chi2 {f['chi2']:.1f}/{f['dof']}")
     print({n: [round(v, 2) for v in b] for n, b in res["fit_beta_per_cloud"]["beta"].items()})
+    for k in ("fit_groups", "fit_groups_floor"):
+        print(k, {q: round(v, 3) if isinstance(v, float) else v for q, v in res[k].items()})
     json.dump(res, open(OUT / f"dx_fit{SUFFIX}.json", "w"), indent=1)
