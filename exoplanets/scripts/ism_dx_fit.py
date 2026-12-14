@@ -40,6 +40,11 @@ if "match=teffd" in ARGS:  # + то же расстояние (±15%)
     dtol = float(next((x.split("=")[1] for x in ARGS if x.startswith("dtol=")), 0.06))  # допуск по lg(расстояния)
     MATCH, SUFFIX = MATCH_INTR + (("logdist", dtol),), "_teffd" if dtol == 0.06 else f"_teffd{dtol:g}"
 ARGS = [a for a in ARGS if not a.startswith("dtol=")]
+if "emap" in ARGS:  # покраснение облака по 3D-карте Edenhofer et al. 2024 вместо GSP-Phot
+    from ism_edenhofer import use_map_extinction
+    use_map_extinction()
+    SUFFIX += "_emap"
+    ARGS = [a for a in ARGS if a != "emap"]
 if "match=teffpm" in ARGS:  # + то же собственное движение (±1 мсд/год по каждой оси): тот же Δx и та же кинематика
     MATCH, SUFFIX = MATCH_INTR + (("pmra", 1.0), ("pmdec", 1.0)), "_teffpm"
 ARGS = [a for a in ARGS if not a.startswith("match=")]
@@ -197,7 +202,10 @@ def tests():
     # контрольное поле без пыли: Δx «как для» каждого облака
     ctrl = {}
     for n in names:
-        c = cells("ctrl_hilat", cloud=n)
+        try:
+            c = cells("ctrl_hilat", cloud=n)
+        except (IndexError, ValueError):  # с картой в поле без пыли нет звёзд «за облаком»
+            c = []
         ctrl[n] = c
         print("ctrl as", n, " ".join(f"[dx{r['dx']:.1f} D{r['D']:.3f}±{r['D_err']:.3f}]" for r in c), flush=True)
     out["control_cells"] = ctrl
