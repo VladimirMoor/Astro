@@ -86,9 +86,9 @@ def run(name):
     print(name, "звёзд", len(ids), flush=True)
 
 
-def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0, sig_pm=0.0):
+def cells(name, key, est, clip=1e9, nboot=100, seed=4, pm=None, plx_w=1.0, sig_pm=0.0, tag="inj"):
     s, V, a, b = S.pairs(name, *S.FIELDS[name], match=S.MATCH)
-    z = np.load(S.CACHE / f"{name}_inj.npz")
+    z = np.load(S.CACHE / f"{name}_{tag}.npz")
     ia = z["idx_a"]
     RI, RO = z[f"{key}_{est}"], z[f"orig_{est}"]
     (px, py), dc = S.CLOUD[name]
