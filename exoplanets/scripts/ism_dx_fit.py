@@ -10,7 +10,9 @@
 Справочно: β = 5/6 для колмогоровской турбулентности в толще больше Δx; β ≈ 0,375 для HI на масштабах а.е.
 (Deshpande et al. 2000).
 
-Запуск: <python с numpy/scipy> scripts/ism_dx_fit.py
+Запуск: <python с numpy/scipy> scripts/ism_dx_fit.py [match=teff] [tests]
+match=teff — партнёры той же истинной Teff и log g (GSP-Phot) и того же G вместо того же видимого цвета
+(они честнее: см. «Пыль или активность звёзд» в REPORT.md); файлы получают суффикс _teff.
 """
 import json
 import pathlib
@@ -21,7 +23,7 @@ from scipy.optimize import least_squares
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from ism_chroma import FIELDS, pairs  # noqa: E402
+from ism_chroma import FIELDS, MATCH_OBS, pairs  # noqa: E402
 from ism_colour_trends import OUT, load_joined, robust_sd  # noqa: E402
 
 # движение облака (мсд/год) и расстояние (пк) — как в REPORT.md
@@ -29,6 +31,16 @@ CLOUD = {"ophiuchus": ((-7.0, -25.5), 139), "taurus": ((7.0, -21.0), 140), "cra"
          "lupus": ((-15.0, -23.0), 155), "chamaeleon": ((-22.2, 0.3), 190), "perseus": ((6.0, -9.0), 300),
          "orionA": ((1.2, 0.3), 400)}
 N_DX, N_E, MIN_PAIRS = 5, 2, 120
+MATCH_INTR = (("phot_g_mean_mag", 0.1), ("teff", 100.0), ("logg", 0.15))
+ARGS = sys.argv[1:]
+MATCH, SUFFIX = (MATCH_INTR, "_teff") if "match=teff" in ARGS else (MATCH_OBS, "")
+if "match=teffd" in ARGS:  # + то же расстояние (±15%)
+    from ism_activity import add_logdist
+    add_logdist()
+    dtol = float(next((x.split("=")[1] for x in ARGS if x.startswith("dtol=")), 0.06))  # допуск по lg(расстояния)
+    MATCH, SUFFIX = MATCH_INTR + (("logdist", dtol),), "_teffd" if dtol == 0.06 else f"_teffd{dtol:g}"
+ARGS = [a for a in ARGS if not a.startswith("dtol=")]
+ARGS = [a for a in ARGS if not a.startswith("match=")]
 
 
 def cvar(x, lim):
@@ -49,7 +61,7 @@ def cells(name, nboot=200, seed=2, clip=8.0, pm_cloud=None, est="var", dist=None
     dist — (d0, d1) ограничить расстояние звёзд за облаком."""
     e_hi, e_lo, d_min = FIELDS[name]
     if name not in _PAIRS:
-        _PAIRS[name] = (pairs(name, e_hi, e_lo, d_min), float(np.median(load_joined(name)[1]["span_yr"])))
+        _PAIRS[name] = (pairs(name, e_hi, e_lo, d_min, match=MATCH), float(np.median(load_joined(name)[1]["span_yr"])))
     (s, V, a, b), T = _PAIRS[name]
     pm, dc = CLOUD[cloud or name]
     if pm_cloud is not None:
@@ -161,10 +173,10 @@ def tests():
         ctrl[n] = c
         print("ctrl as", n, " ".join(f"[dx{r['dx']:.1f} D{r['D']:.3f}±{r['D_err']:.3f}]" for r in c), flush=True)
     out["control_cells"] = ctrl
-    json.dump(out, open(OUT / "dx_fit_tests.json", "w"), indent=1)
+    json.dump(out, open(OUT / f"dx_fit_tests{SUFFIX}.json", "w"), indent=1)
 
 
-if __name__ == "__main__" and sys.argv[1:] == ["tests"]:
+if __name__ == "__main__" and ARGS == ["tests"]:
     tests()
 elif __name__ == "__main__":
     names = list(CLOUD)
@@ -183,4 +195,4 @@ elif __name__ == "__main__":
         print(k, f"beta {f['beta']:.3f} ± {f['beta_err']:.3f}", f"gamma {f.get('gamma', 1):.2f} ± {f.get('gamma_err', 0):.2f}",
               f"chi2 {f['chi2']:.1f}/{f['dof']}")
     print({n: [round(v, 2) for v in b] for n, b in res["fit_beta_per_cloud"]["beta"].items()})
-    json.dump(res, open(OUT / "dx_fit.json", "w"), indent=1)
+    json.dump(res, open(OUT / f"dx_fit{SUFFIX}.json", "w"), indent=1)
