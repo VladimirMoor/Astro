@@ -64,19 +64,20 @@ def exponents(rows, bmin=4):
     return out
 
 
-res = {}
-for cache in ("sf2", "sf4", "sf2ms", "sf4ms"):
-    for clip in (8.0, 1e9):
-        rows = []
-        for n in S.CLOUD:
-            rows += S.cloud_cells2(n, nboot=100, clip=clip, cache=cache)
-        r = exponents(rows)
-        r["fit_dx"], r["fit_dt"], r["fit_offset"] = S.fit(rows, "dx", 15.0, 0.3), S.fit(rows, "lag", 1.0, 0.3), S.fit_offset(rows, 0.3)
-        key = f"{cache}_clip{clip:g}"
-        res[key] = r
-        ds = r["diff_separate"]
-        print(f"{key:18s} β_v {r['beta_v']['beta']:.3f} ± {r['beta_v']['err']:.3f} | разности: общий {r['diff_common']['beta']:.3f} ± {r['diff_common']['err']:.3f} "
-              f"(χ² {r['diff_common']['chi2']:.0f}/{r['diff_common']['dof']}), β_t {ds['beta_t']:.3f} ± {ds['err_t']:.3f}, β_v {ds['beta_v']:.3f} ± {ds['err_v']:.3f} "
-              f"(χ² {ds['chi2']:.0f}/{ds['dof']}) | по Δx {r['fit_dx']['slope']:.3f} χ² {r['fit_dx']['chi2']:.0f}, по Δt χ² {r['fit_dt']['chi2']:.0f}, "
-              f"со сдвигом {r['fit_offset']['slope']:.3f} ± {r['fit_offset']['slope_err']:.3f}", flush=True)
-json.dump(res, open(S.OUT / "sf_exponents.json", "w"), indent=1)
+if __name__ == "__main__":
+    res = {}
+    for cache in ("sf2", "sf4", "sf2ms", "sf4ms"):
+        for clip in (8.0, 1e9):
+            rows = []
+            for n in S.CLOUD:
+                rows += S.cloud_cells2(n, nboot=100, clip=clip, cache=cache)
+            r = exponents(rows)
+            r["fit_dx"], r["fit_dt"], r["fit_offset"] = S.fit(rows, "dx", 15.0, 0.3), S.fit(rows, "lag", 1.0, 0.3), S.fit_offset(rows, 0.3)
+            key = f"{cache}_clip{clip:g}"
+            res[key] = r
+            ds = r["diff_separate"]
+            print(f"{key:18s} β_v {r['beta_v']['beta']:.3f} ± {r['beta_v']['err']:.3f} | разности: общий {r['diff_common']['beta']:.3f} ± {r['diff_common']['err']:.3f} "
+                  f"(χ² {r['diff_common']['chi2']:.0f}/{r['diff_common']['dof']}), β_t {ds['beta_t']:.3f} ± {ds['err_t']:.3f}, β_v {ds['beta_v']:.3f} ± {ds['err_v']:.3f} "
+                  f"(χ² {ds['chi2']:.0f}/{ds['dof']}) | по Δx {r['fit_dx']['slope']:.3f} χ² {r['fit_dx']['chi2']:.0f}, по Δt χ² {r['fit_dt']['chi2']:.0f}, "
+                  f"со сдвигом {r['fit_offset']['slope']:.3f} ± {r['fit_offset']['slope_err']:.3f}", flush=True)
+    json.dump(res, open(S.OUT / "sf_exponents.json", "w"), indent=1)

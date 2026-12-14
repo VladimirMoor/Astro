@@ -375,6 +375,8 @@ def star_sf3(t, g, bp, rp, sg, ra, dec, est="mad"):
     k = np.digitize(dt, EDGES) - 1
 
     def cov(x, y):
+        if est == "ms":
+            return np.mean(x * y)
         return ((1.4826 * np.median(np.abs(x + y))) ** 2 - (1.4826 * np.median(np.abs(x - y))) ** 2) / 4
     for b in range(NB):
         m = k == b
