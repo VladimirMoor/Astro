@@ -1,4 +1,4 @@
-"""Итоговая структурная функция (двенадцатая часть REPORT.md): кривые без общей моды поля (кэш sf4), Δx с движением
+"""Итоговая структурная функция (тринадцатая часть REPORT.md): кривые без общей моды поля, линейная оценка SF (кэш sf4ms), Δx с движением
 Gaia, без отсечения выбросов (хвост — в основном пыль, см. sf_tail_trends.json). Выход: sf_final.json (ячейки и подгонки),
 по нему строятся sf_fit.png и график на сайте."""
 import json
@@ -11,13 +11,13 @@ import ism_sf as S  # noqa: E402
 
 rows = []
 for n in S.CLOUD:
-    rows += S.cloud_cells2(n, clip=1e9, cache="sf4")
+    rows += S.cloud_cells2(n, clip=1e9, cache="sf4ms")
 res = {"cells": rows, "fit_dx_lag0.3": S.fit(rows, "dx", 15.0, 0.3), "fit_dt_lag0.3": S.fit(rows, "lag", 1.0, 0.3),
        "fit_dx_lag0.1": S.fit(rows, "dx", 15.0, 0.1), "fit_dx_offset": S.fit_offset(rows, 0.3)}
 for rot in (90, 180):
     rr = []
     for n in S.CLOUD:
-        rr += S.cloud_cells2(n, clip=1e9, cache="sf4", rot=rot, nboot=50)
+        rr += S.cloud_cells2(n, clip=1e9, cache="sf4ms", rot=rot, nboot=50)
     res[f"rot{rot}"] = {"dx": S.fit(rr, "dx", 15.0, 0.3), "offset": S.fit_offset(rr, 0.3)}
 for k in ("fit_dx_lag0.1", "fit_dx_lag0.3", "fit_dt_lag0.3", "fit_dx_offset"):
     f = res[k]

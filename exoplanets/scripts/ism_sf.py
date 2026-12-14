@@ -212,8 +212,10 @@ def gaia_xyz(t_days):
     return np.array([np.interp(t_days, grid, xyz[k]) for k in range(3)])
 
 
-def star_sf2(t, g, sg, ra, dec):
-    """Как star_sf, плюс средние по парам для сдвига луча. t — сутки от J2010.0."""
+def star_sf2(t, g, sg, ra, dec, est="mad"):
+    """Как star_sf, плюс средние по парам для сдвига луча. t — сутки от J2010.0.
+    est="ms": линейная оценка SF = среднее Δm² − среднее (σ_i² + σ_j²) вместо медианной (MAD²); медианная оценка
+    нелинейна для редких крупных изменений (перемежающаяся пыль) и может искажать рост с интервалом."""
     tt = t - t.mean()
     keep = np.ones(len(g), bool)
     for _ in range(3):
@@ -242,7 +244,10 @@ def star_sf2(t, g, sg, ra, dec):
         n = m.sum()
         out[b, 1] = n
         if n >= 8:
-            out[b, 0] = (1.4826 * np.median(np.abs(dm[m]))) ** 2 - np.median(nz[m])
+            if est == "ms":
+                out[b, 0] = np.mean(dm[m] ** 2) - np.mean(nz[m])
+            else:
+                out[b, 0] = (1.4826 * np.median(np.abs(dm[m]))) ** 2 - np.median(nz[m])
             out[b, 2] = np.median(dt[m])
             out[b, 3] = np.mean(dA[m] ** 2 + dD[m] ** 2)
             out[b, 4] = np.mean(dA[m] * dts[m])
@@ -251,8 +256,8 @@ def star_sf2(t, g, sg, ra, dec):
     return out
 
 
-def compute_sf2(name):
-    f = CACHE / f"{name}_sf2.npz"
+def compute_sf2(name, est="mad"):
+    f = CACHE / f"{name}_sf2{'ms' if est == 'ms' else ''}.npz"
     if f.exists():
         return
     e_hi, e_lo, d_min = FIELDS[name]
@@ -277,7 +282,7 @@ def compute_sf2(name):
         if q - p < 25:
             continue
         ra, dec = pos[int(sid[p])]
-        R.append(star_sf2(t[p:q], g[p:q], sg[p:q], ra, dec))
+        R.append(star_sf2(t[p:q], g[p:q], sg[p:q], ra, dec, est=est))
         ids.append(sid[p])
     np.savez(f, source_id=np.array(ids), r=np.array(R))
     print(name, "звёзд", len(ids), flush=True)
@@ -347,8 +352,8 @@ def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=Tru
 # Пыль: ΔX = k_X·ΔA, поэтому избыток Cov(ΔX,ΔG) / избыток Var(ΔG) = k_X/k_G ≈ 1,33 (BP) и 0,75 (RP).
 # Кэш: data/ism_trends/<name>_sf3.npz. Запуск: <python> scripts/ism_sf.py sf3 [облака] | colour
 
-def star_sf3(t, g, bp, rp, sg, ra, dec):
-    out2 = star_sf2(t, g, sg, ra, dec)  # SF_G и средние для сдвига луча (с той же чисткой выбросов по G)
+def star_sf3(t, g, bp, rp, sg, ra, dec, est="mad"):
+    out2 = star_sf2(t, g, sg, ra, dec, est=est)  # SF_G и средние для сдвига луча (с той же чисткой выбросов по G)
     tt = t - t.mean()
     keep = np.ones(len(g), bool)
     for _ in range(3):
@@ -508,8 +513,8 @@ def common_mode(name, gbin=False, cbin=0.1, nmin=15):
     return ep, out, summ
 
 
-def compute_sf4(name, gbin=False):
-    f = CACHE / f"{name}_sf4{'g' if gbin else ''}.npz"
+def compute_sf4(name, gbin=False, est="mad"):
+    f = CACHE / f"{name}_sf4{'g' if gbin else ''}{'ms' if est == 'ms' else ''}.npz"
     if f.exists():
         return
     e_hi, e_lo, d_min = FIELDS[name]
@@ -534,7 +539,7 @@ def compute_sf4(name, gbin=False):
         if q - p < 25:
             continue
         ra, dec = pos[int(sid[p])]
-        R.append(star_sf3(t[p:q], g[p:q], bp[p:q], rp[p:q], sg[p:q], ra, dec))
+        R.append(star_sf3(t[p:q], g[p:q], bp[p:q], rp[p:q], sg[p:q], ra, dec, est=est))
         ids.append(sid[p])
     np.savez(f, source_id=np.array(ids), r=np.array(R), cm_rms=np.array([summ["g"], summ["bp"], summ["rp"]]))
     print(name, "звёзд", len(ids), "rms общей моды G/BP/RP, ммаг:", {k: round(v, 2) for k, v in summ.items()}, flush=True)
@@ -545,15 +550,15 @@ if __name__ == "__main__":
     if mode == "sf":
         for n in CLOUD:
             compute_sf(n)
-    elif mode == "sf2":
+    elif mode in ("sf2", "sf2ms"):
         for n in (sys.argv[2:] or CLOUD):
-            compute_sf2(n)
+            compute_sf2(n, est="ms" if mode == "sf2ms" else "mad")
     elif mode == "sf3":
         for n in (sys.argv[2:] or CLOUD):
             compute_sf3(n)
-    elif mode in ("sf4", "sf4g"):
+    elif mode in ("sf4", "sf4g", "sf4ms"):
         for n in (sys.argv[2:] or CLOUD):
-            compute_sf4(n, gbin=mode == "sf4g")
+            compute_sf4(n, gbin=mode == "sf4g", est="ms" if mode == "sf4ms" else "mad")
     elif mode.startswith("colour"):
         cache = {"colour": "sf3", "colour4": "sf4", "colour4g": "sf4g"}[mode]
         clip = float(sys.argv[2]) if len(sys.argv) > 2 else 8.0
