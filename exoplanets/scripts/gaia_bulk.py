@@ -5,7 +5,9 @@
 Чтение parquet требует pyarrow (берётся интерпретатор с pyarrow, см. README отчёта).
 """
 import math
+import pathlib
 import re
+import time
 import urllib.request
 
 CDN = "https://gaia-dr4.eu-1.cdn77-storage.com/"
@@ -51,8 +53,22 @@ def region_digits(pix12):
 def file_index(product):
     """Список (путь, размер) файлов продукта, например 'Photometry/EpochPhotometry'."""
     url = f"{CDN}Gaia/gdr4/{product}/_data_file_sizes.txt"
+    cache = pathlib.Path(__file__).resolve().parents[1] / "data" / "gaia_bulk" / (product.replace("/", "_") + "_sizes.txt")
+    if cache.exists():
+        text = cache.read_text()
+    else:
+        for attempt in range(6):  # CDN иногда рвёт TLS-соединение
+            try:
+                text = urllib.request.urlopen(url, timeout=120).read().decode()
+                break
+            except OSError:
+                if attempt == 5:
+                    raise
+                time.sleep(10 * (attempt + 1))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(text)
     out = []
-    for line in urllib.request.urlopen(url, timeout=120).read().decode().splitlines():
+    for line in text.splitlines():
         p, s = line.split("\t")
         out.append((p.lstrip("./"), int(s)))
     return out

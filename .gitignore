@@ -1,0 +1,9 @@
+# local links to the big data caches and virtualenvs (not in git)
+exoplanets/data
+exoplanets/.venv
+mirror-matter/data/*.fits
+mirror-matter/data/*.fits.gz
+mirror-matter/data/chunks/
+.DS_Store
+__pycache__/
+.vercel

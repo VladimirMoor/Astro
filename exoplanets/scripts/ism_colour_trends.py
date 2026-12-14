@@ -35,7 +35,21 @@ T_REF = 2017.5  # годы; obs_time в DR4 — сутки TCB от J2010.0
 
 def s3():
     from pyarrow import fs
-    return fs.S3FileSystem(anonymous=True, endpoint_override="https://gaia-dr4.eu-1.cdn77-storage.com", region="eu-1")
+    return fs.S3FileSystem(anonymous=True, endpoint_override="https://gaia-dr4.eu-1.cdn77-storage.com", region="eu-1",
+                            connect_timeout=30, request_timeout=180)
+
+
+def read_retry(fsys, path, columns, tries=6):
+    """Чтение parquet с CDN с повторами: хранилище иногда обрывает соединение по таймауту."""
+    import pyarrow.parquet as pq
+    for k in range(tries):
+        try:
+            return pq.read_table(fsys.open_input_file(path), columns=columns)
+        except OSError as e:
+            if k == tries - 1:
+                raise
+            print(f"  retry {k + 1} {path.rsplit('/', 1)[-1]}: {str(e)[:80]}", flush=True)
+            time.sleep(20 * (k + 1))
 
 
 def fetch(ra, dec, name):
@@ -45,7 +59,7 @@ def fetch(ra, dec, name):
     CACHE.mkdir(parents=True, exist_ok=True)
     fsys = s3()
     reg, files = files_for("GaiaSource", ra, dec)
-    src = pa.concat_tables([pq.read_table(fsys.open_input_file(p), columns=SRC_COLS) for p, _ in files])
+    src = pa.concat_tables([read_retry(fsys, p, SRC_COLS) for p, _ in files])
     g = src["phot_g_mean_mag"]
     m = pc.and_(pc.and_(pc.greater_equal(g, G_RANGE[0]), pc.less(g, G_RANGE[1])),
                 pc.and_(pc.less(src["ruwe"], 1.4), pc.is_valid(src["ebpminrp"])))
@@ -59,7 +73,7 @@ def fetch(ra, dec, name):
     parts = []
     for i, (p, size) in enumerate(efiles):
         t0 = time.time()
-        t = pq.read_table(fsys.open_input_file(p), columns=EP_COLS)
+        t = read_retry(fsys, p, EP_COLS)
         t = t.filter(pc.is_in(t["source_id"], value_set=keep))
         parts.append({c: t[c].to_numpy(zero_copy_only=False) for c in EP_COLS})
         print(f"  {i + 1}/{len(efiles)} {size / 1e6:.0f} MB -> {t.num_rows} rows, {time.time() - t0:.0f} s", flush=True)
@@ -343,6 +357,57 @@ def env_test(name, d_min=400.0, poe_min=5.0, r_arcmin=6.0):
                 out["own_vs_env"].append({"E": [a, b], "Eenv": [c, d], "n": int(m.sum()), "excess": float(ex), "excess_err": err})
     return out
 
+def cloud_pm(name, d_cloud):
+    """Собственное движение облака по его молодым звёздам: звёзды на расстоянии облака (±20%), покрасневшие
+    или переменные; пик двумерной гистограммы (мсд/год) и медиана в радиусе 3 мсд/год вокруг пика."""
+    src = dict(np.load(CACHE / f"{name}_src.npz", allow_pickle=True))
+    var = np.array([str(v) for v in src["phot_variable_flag"]])
+    plx = src["parallax"]
+    m = ((src["parallax_over_error"] > 10) & (plx > 1000 / (1.2 * d_cloud)) & (plx < 1000 / (0.8 * d_cloud))
+         & ((src["ebpminrp"] > 0.4) | (var == "VARIABLE")))
+    pa, pd = src["pmra"][m], src["pmdec"][m]
+    h, xe, ye = np.histogram2d(pa, pd, bins=[np.arange(-40, 40.1, 1.5)] * 2)
+    i, j = np.unravel_index(np.argmax(h), h.shape)
+    x0, y0 = (xe[i] + xe[i + 1]) / 2, (ye[j] + ye[j + 1]) / 2
+    k = np.hypot(pa - x0, pd - y0) < 3
+    return {"n_sel": int(m.sum()), "n_peak": int(k.sum()), "pmra": float(np.median(pa[k])), "pmdec": float(np.median(pd[k]))}
+
+
+def matched_test(name, e_hi=0.5, e_lo=0.3, d_min=400.0, poe_min=5.0, seed=0):
+    """Один и тот же тест для всех полей: звёзды с E > e_hi против звёзд того же поля с E < e_lo, подобранных
+    по G (±0,1) и наблюдаемому BP-RP (±0,05) без повторов. Отношение избытков трендов блеска."""
+    from scipy.spatial import cKDTree
+    s, tr = load_joined(name)
+    gs, ge = 1e3 * tr["g_slope"], 1e3 * tr["g_slope_err"]
+    E = s["ebpminrp"]
+    base = ((s["ipd_frac_multi_peak"] < 5) & (s["var"] != "VARIABLE") & np.isfinite(gs)
+            & (s["parallax_over_error"] > poe_min) & (s["dist"] > d_min)
+            & np.isfinite(s["bp_rp"]) & np.isfinite(s["phot_g_mean_mag"]))
+    hi, lo = np.flatnonzero(base & (E > e_hi)), np.flatnonzero(base & (E < e_lo))
+    X = np.c_[s["phot_g_mean_mag"] / 0.1, s["bp_rp"] / 0.05]
+    tree = cKDTree(X[lo])
+    rng = np.random.default_rng(seed)
+    used = np.zeros(len(lo), bool)
+    a, b = [], []
+    for i in rng.permutation(hi):
+        d, j = tree.query(X[i], k=8, distance_upper_bound=1.0)
+        for dd, jj in zip(np.atleast_1d(d), np.atleast_1d(j)):
+            if np.isfinite(dd) and not used[jj]:
+                used[jj] = True
+                a.append(i)
+                b.append(lo[jj])
+                break
+    a, b = np.array(a), np.array(b)
+    if len(a) < 50:
+        return {"name": name, "n_pairs": int(len(a))}
+    ex_hi, er_hi = excess_boot(gs[a], ge[a])
+    ex_lo, er_lo = excess_boot(gs[b], ge[b])
+    return {"name": name, "n_hi": int(len(hi)), "n_pairs": int(len(a)), "E_hi": float(np.median(E[a])),
+            "E_lo": float(np.median(E[b])), "G": float(np.median(s["phot_g_mean_mag"][a])),
+            "excess_hi": ex_hi, "excess_hi_err": er_hi, "excess_lo": ex_lo, "excess_lo_err": er_lo,
+            "ratio": ex_hi / ex_lo, "ratio_err": ex_hi / ex_lo * np.hypot(er_hi / ex_hi, er_lo / ex_lo)}
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "fetch":
@@ -359,14 +424,22 @@ if __name__ == "__main__":
             print(b)
         print(len(r["candidates"]), "candidates")
     elif mode == "env":
-        r = env_test(sys.argv[2])
+        r = env_test(sys.argv[2], **({"d_min": float(sys.argv[3])} if len(sys.argv) > 3 else {}))
         json.dump(r, open(OUT / f"{sys.argv[2]}_env.json", "w"), indent=1)
         for q in r["env"]:
             print(f"Eenv {q['Eenv']} n={q['n']:6d} E={q['E_med']:.2f} excess {q['excess']:.3f} ± {q['excess_err']:.3f}")
         for q in r["own_vs_env"]:
             print(f"  own E {q['E']} env {q['Eenv']} n={q['n']:5d} excess {q['excess']:.3f} ± {q['excess_err']:.3f}")
     elif mode == "dx":
-        rows = dx_test(sys.argv[2], (float(sys.argv[3]), float(sys.argv[4])), float(sys.argv[5]))
+        rows = dx_test(sys.argv[2], (float(sys.argv[3]), float(sys.argv[4])), float(sys.argv[5]),
+                       **({"d_min": float(sys.argv[6])} if len(sys.argv) > 6 else {}))
         json.dump(rows, open(OUT / f"{sys.argv[2]}_dx.json", "w"), indent=1)
         for r in rows:
             print(f"E {r['E']} d {r['d']} t{r['tercile']} n={r['n']:5d} dx={r['dx_au']:5.1f} au  E={r['E_med']:.2f}  excess {r['excess']:.3f} ± {r['excess_err']:.3f}")
+    elif mode == "cloudpm":
+        print(cloud_pm(sys.argv[2], float(sys.argv[3])))
+    elif mode == "matched":
+        kw = {"e_hi": float(sys.argv[3]), "e_lo": float(sys.argv[4])} if len(sys.argv) > 4 else {}
+        r = matched_test(sys.argv[2], **kw)
+        json.dump(r, open(OUT / f"{sys.argv[2]}_matched.json", "w"), indent=1)
+        print(json.dumps(r))
