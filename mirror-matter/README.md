@@ -1,6 +1,7 @@
 # Mirror stars in Gaia DR4
 
-Search for mirror-matter stars (dark stars that capture ordinary matter and glow faintly) in Gaia DR4,
+Search for mirror stars (stars made of dark "mirror" matter that, through a tiny kinetic mixing, capture
+ordinary matter and glow faintly) in Gaia DR4,
 with eROSITA-DE DR2, DESI DR1, SDSS DR17/DR19 and SIMBAD. Snapshot of the working project as of
 2026-12-14; the work continues there and is synced here.
 
