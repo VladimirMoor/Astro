@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "results" / "ism_trends"
-d = json.load(open(OUT / "sf_fit.json"))
+d = json.load(open(OUT / "sf_plx.json"))["plx"]  # Δx с годичным движением Gaia (параллактический сдвиг луча)
 f = d["fit_dx_lag0.3"]
 ft = d["fit_dt_lag0.3"]
 fo = d["fit_dx_offset"]
@@ -30,8 +30,8 @@ for g in range(3):
     ax[0].plot([], [], "o", color=COL[g], label=f"{LAB[g]} звёзды (треть по скорости)")
 x = np.linspace(0.3, 22, 200)
 ax[0].plot(x, (x / 15) ** (2 * f["slope"]), "k-", lw=2, label=f"(Δx/15)^(2β), β = {f['slope']:.2f}".replace(".", ","))
-ax[0].set_xlabel("сдвиг луча в облаке за интервал Δx = v·d·Δt, а.е.")
-ax[0].set_ylabel("вклад пыли в структурную функцию G\n(звезда за облаком − пара без пыли; поделён на амплитуду облака)")
+ax[0].set_xlabel("сдвиг луча в облаке за интервал Δx (движение звезды и Gaia), а.е.")
+ax[0].set_ylabel("вклад пыли в структурную функцию G\n(за облаком − без пыли) / амплитуда облака")
 ax[0].set_title(f"(а) по сдвигу луча: χ² = {f['chi2']:.0f} на {f['dof']}".replace(".", ","), fontsize=10)
 ax[0].legend(fontsize=8, frameon=False, loc="upper left")
 t = np.linspace(0.25, 5, 200)

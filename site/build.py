@@ -109,7 +109,7 @@ def dust():
                   "model": True, "dash": True, "points": [[x, rnd((x / 15) ** (5 / 3), 3), None] for x in xs]})
     dxfit.append({"name": L("газ HI по пульсарам, β = 0,375", "HI gas from pulsars, β = 0.375"), "color": "#7d84a8", "line": True,
                   "model": True, "dash": True, "points": [[x, rnd((x / 15) ** 0.75, 3), None] for x in xs]})
-    sfj = json.load(open(d / "sf_fit.json"))
+    sfj = json.load(open(d / "sf_plx.json"))["plx"]
     fs = sfj["fit_dx_lag0.3"]
     sfser = []
     for g, ru, en, col, mk in ((0, "медленные звёзды", "slow stars", "#338ced", "circle"), (1, "средние", "medium", "#d28e05", "square"),

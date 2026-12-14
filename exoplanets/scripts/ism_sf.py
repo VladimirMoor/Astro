@@ -184,11 +184,199 @@ def fit(rows, var="dx", x0=15.0, lag_min=0.1):
             "A": {n: float(np.exp(r.x[i])) for i, n in enumerate(names)}}
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Поправка на движение Gaia вокруг Солнца (параллактический сдвиг луча).
+# Луч от Gaia к звезде пересекает облако (расстояние d_c) в точке (1 − f)·O + f·S, f = d_c/d_звезды, где O и S —
+# положения Gaia и звезды поперёк луча. Собственные движения Gaia барицентрические, поэтому годичное движение Gaia
+# (~1,01 а.е. по орбите) в v·d·Δt не входит. Полный сдвиг луча относительно облака между эпохами i и j:
+#   Δx = (1 − f)·(O_j − O_i)⊥ + d_c·(μ_звезды − μ_облака)·(t_j − t_i)   [а.е.; d в пк, μ в сд/год]
+# Для каждой звезды и бина лага храним средние по парам ⟨|ΔO|²⟩, ⟨ΔO_α·Δt⟩, ⟨ΔO_δ·Δt⟩, ⟨Δt²⟩: из них ⟨|Δx|²⟩
+# считается для любого движения облака (повёрнутого — для проверки) и любого f.
+# Кэш: data/ism_trends/<name>_sf2.npz. Запуск: <python> scripts/ism_sf.py sf2 | plx
+
+_EARTH = None
+
+
+def gaia_xyz(t_days):
+    """Барицентрическое положение Gaia (а.е., ICRS) на сутки TCB от J2010.0: Солнце + 1,01·(Земля − Солнце) (точка L2)."""
+    global _EARTH
+    if _EARTH is None:
+        from astropy.coordinates import get_body_barycentric
+        from astropy.time import Time
+        grid = np.arange(1500.0, 3800.0, 0.5)
+        tt = Time(2455197.5 + grid, format="jd", scale="tcb")
+        e = get_body_barycentric("earth", tt).xyz.to("au").value
+        su = get_body_barycentric("sun", tt).xyz.to("au").value
+        _EARTH = (grid, su + 1.01 * (e - su))
+    grid, xyz = _EARTH
+    return np.array([np.interp(t_days, grid, xyz[k]) for k in range(3)])
+
+
+def star_sf2(t, g, sg, ra, dec):
+    """Как star_sf, плюс средние по парам для сдвига луча. t — сутки от J2010.0."""
+    tt = t - t.mean()
+    keep = np.ones(len(g), bool)
+    for _ in range(3):
+        c = np.polyfit(tt[keep] / 365.25, g[keep], 3)
+        r = g - np.polyval(c, tt / 365.25)
+        mad = 1.4826 * np.median(np.abs(r[keep] - np.median(r[keep])))
+        new = np.abs(r) < 5 * max(mad, 1e-4)
+        if new.sum() < 20:
+            break
+        keep = new
+    t, g, sg = t[keep], g[keep], sg[keep]
+    a, d = np.radians(ra), np.radians(dec)
+    X = gaia_xyz(t)
+    oa = -np.sin(a) * X[0] + np.cos(a) * X[1]
+    od = -np.sin(d) * np.cos(a) * X[0] - np.sin(d) * np.sin(a) * X[1] + np.cos(d) * X[2]
+    i, j = np.triu_indices(len(t), 1)
+    dts = (t[j] - t[i]) / 365.25  # со знаком
+    dt = np.abs(dts)
+    dm = 1e3 * (g[i] - g[j])
+    nz = 1e6 * (sg[i] ** 2 + sg[j] ** 2)
+    dA, dD = oa[j] - oa[i], od[j] - od[i]
+    k = np.digitize(dt, EDGES) - 1
+    out = np.full((NB, 7), np.nan)  # sf, n, lag, <|ΔO|²>, <ΔO_α Δt>, <ΔO_δ Δt>, <Δt²>
+    for b in range(NB):
+        m = k == b
+        n = m.sum()
+        out[b, 1] = n
+        if n >= 8:
+            out[b, 0] = (1.4826 * np.median(np.abs(dm[m]))) ** 2 - np.median(nz[m])
+            out[b, 2] = np.median(dt[m])
+            out[b, 3] = np.mean(dA[m] ** 2 + dD[m] ** 2)
+            out[b, 4] = np.mean(dA[m] * dts[m])
+            out[b, 5] = np.mean(dD[m] * dts[m])
+            out[b, 6] = np.mean(dts[m] ** 2)
+    return out
+
+
+def compute_sf2(name):
+    f = CACHE / f"{name}_sf2.npz"
+    if f.exists():
+        return
+    e_hi, e_lo, d_min = FIELDS[name]
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    ix = np.unique(np.r_[a, b])
+    need = s["source_id"][ix]
+    pos = {int(q): (s["ra"][k], s["dec"][k]) for q, k in zip(need, ix)}
+    ep = np.load(CACHE / f"{name}_epoch.npz")
+    sid = ep["source_id"]
+    sel = np.isin(sid, need)
+    sid = sid[sel]
+    t = ep["g_obs_time"][sel].astype(float)
+    g = ep["g_mag"][sel].astype(float)
+    sg = 1.0857 / ep["g_flux_over_error"][sel].astype(float)
+    ok = np.isfinite(t) & np.isfinite(g) & np.isfinite(sg) & (sg > 0)
+    sid, t, g, sg = sid[ok], t[ok], g[ok], sg[ok]
+    o = np.argsort(sid, kind="stable")
+    sid, t, g, sg = sid[o], t[o], g[o], sg[o]
+    cut = np.flatnonzero(np.diff(sid)) + 1
+    ids, R = [], []
+    for p, q in zip(np.r_[0, cut], np.r_[cut, len(sid)]):
+        if q - p < 25:
+            continue
+        ra, dec = pos[int(sid[p])]
+        R.append(star_sf2(t[p:q], g[p:q], sg[p:q], ra, dec))
+        ids.append(sid[p])
+    np.savez(f, source_id=np.array(ids), r=np.array(R))
+    print(name, "звёзд", len(ids), flush=True)
+
+
+P_EFF = 0.84  # 2β: эффективный сдвиг ячейки = (среднее по звёздам ⟨Δx²⟩^(p/2))^(1/p)
+
+
+def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=True):
+    """Как cloud_cells, но Δx ячейки — среднеквадратичный сдвиг луча по парам каждой звезды, с параллактическим
+    членом (plx=True) или без него (plx=False: только v·d·Δt, но тем же способом усреднения)."""
+    e_hi, e_lo, d_min = FIELDS[name]
+    s, V, a, b = pairs(name, e_hi, e_lo, d_min, match=MATCH)
+    z = np.load(CACHE / f"{name}_sf2.npz")
+    o = np.argsort(z["source_id"])
+    zid, R = z["source_id"][o], z["r"][o]
+
+    def idx(ix):
+        j = np.clip(np.searchsorted(zid, s["source_id"][ix]), 0, len(zid) - 1)
+        return np.where(zid[j] == s["source_id"][ix], j, -1)
+    ja, jb = idx(a), idx(b)
+    ok = (ja >= 0) & (jb >= 0)
+    a, b, ja, jb = a[ok], b[ok], ja[ok], jb[ok]
+    (px, py), dc = CLOUD[name]
+    if rot:
+        r_ = np.radians(rot)
+        px, py = px * np.cos(r_) - py * np.sin(r_), px * np.sin(r_) + py * np.cos(r_)
+    ua = dc * 1e-3 * (s["pmra"][a] - px)  # а.е./год
+    ud = dc * 1e-3 * (s["pmdec"][a] - py)
+    f1 = 1.0 - np.clip(dc / s["dist"][a], 0, 1) if plx else np.zeros(len(a))
+    v = np.hypot(s["pmra"][a] - px, s["pmdec"][a] - py)
+    q = np.quantile(v, np.linspace(0, 1, ngroups + 1))
+    rng = np.random.default_rng(seed)
+    rows = []
+    for gi in range(ngroups):
+        m = (v >= q[gi]) & (v <= q[gi + 1])
+        vg = float(np.median(v[m]))
+        for k in range(NB):
+            Ra, Rb = R[ja[m], k], R[jb[m], k]
+            x, y = Ra[:, 0], Rb[:, 0]
+            mm = np.isfinite(x) & np.isfinite(y)
+            if mm.sum() < 50:
+                continue
+            Rm = Ra[mm]
+            dx2 = (f1[m][mm] ** 2 * Rm[:, 3] + 2 * f1[m][mm] * (ua[m][mm] * Rm[:, 4] + ud[m][mm] * Rm[:, 5])
+                   + (ua[m][mm] ** 2 + ud[m][mm] ** 2) * Rm[:, 6])
+            dx_eff = float(np.mean(np.maximum(dx2, 0) ** (P_EFF / 2)) ** (1 / P_EFF))
+            x, y = x[mm], y[mm]
+            lim = clip * robust_sd(np.r_[x, y]) + abs(np.median(np.r_[x, y]))
+            xa, ya = x[np.abs(x) < lim], y[np.abs(y) < lim]
+            D = float(xa.mean() - ya.mean())
+            bs = []
+            for _ in range(nboot):
+                jj = rng.integers(0, len(x), len(x))
+                xx, yy = x[jj], y[jj]
+                bs.append(xx[np.abs(xx) < lim].mean() - yy[np.abs(yy) < lim].mean())
+            lag = float(np.nanmedian(Rm[:, 2]))
+            rows.append({"name": name, "group": gi, "v": vg, "bin": k, "lag": lag, "dx": dx_eff, "dx_pm": vg * 1e-3 * dc * lag,
+                         "plx_share": float(np.median(f1[m][mm] ** 2 * Rm[:, 3] / np.maximum(dx2, 1e-9))),
+                         "D": D, "D_err": float(np.std(bs)), "n": int(len(x))})
+    return rows
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "sf"
     if mode == "sf":
         for n in CLOUD:
             compute_sf(n)
+    elif mode == "sf2":
+        for n in (sys.argv[2:] or CLOUD):
+            compute_sf2(n)
+    elif mode == "plx":
+        res = {}
+        for tag, plx in (("pm_only", False), ("plx", True)):
+            rows = []
+            for n in CLOUD:
+                rows += cloud_cells2(n, plx=plx)
+            res[tag] = {"cells": rows}
+            for lm in (0.1, 0.3):
+                res[tag][f"fit_dx_lag{lm}"] = fit(rows, "dx", 15.0, lm)
+                f = res[tag][f"fit_dx_lag{lm}"]
+                print(f"{tag:8s} лаг ≥ {lm} г, по Δx: β {f['slope']:.3f} ± {f['slope_err']:.3f}  χ² {f['chi2']:.1f}/{f['dof']}", flush=True)
+            f = fit_offset(rows, 0.3)
+            res[tag]["fit_dx_offset"] = f
+            print(f"{tag:8s} со сдвигом на лаг: β {f['slope']:.3f} ± {f['slope_err']:.3f}  χ² {f['chi2']:.1f}/{f['dof']}", flush=True)
+            if plx:
+                for lm in (0.1, 0.3):
+                    f = fit(rows, "lag", 1.0, lm)
+                    res[tag][f"fit_dt_lag{lm}"] = f
+                    print(f"{tag:8s} лаг ≥ {lm} г, по Δt: χ² {f['chi2']:.1f}/{f['dof']}", flush=True)
+                for rot in (90, 180):
+                    rr = []
+                    for n in CLOUD:
+                        rr += cloud_cells2(n, rot=rot, nboot=50)
+                    fo, g = fit_offset(rr), fit(rr, "dx", 15.0, 0.3)
+                    res[tag][f"rot{rot}"] = {"offset": fo, "dx": g}
+                    print(f"повёрнуто на {rot}°: β(сдвиг) {fo['slope']:.3f} ± {fo['slope_err']:.3f} χ² {fo['chi2']:.1f}/{fo['dof']}; "
+                          f"по Δx {g['slope']:.3f} χ² {g['chi2']:.1f}/{g['dof']}", flush=True)
+        json.dump(res, open(OUT / "sf_plx.json", "w"), indent=1)
     else:
         rows = []
         for n in CLOUD:
