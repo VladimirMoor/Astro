@@ -1,0 +1,225 @@
+"""Собирает данные для сайта из результатов исследований: site/data/charts.json и картинки в site/img/.
+
+Запуск из корня репозитория: python3 site/build.py  (нужен Python с PyYAML).
+"""
+import csv
+import json
+import math
+import pathlib
+import shutil
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SITE = ROOT / "site"
+EXO = ROOT / "exoplanets" / "results"
+MM = ROOT / "mirror-matter"
+
+CLOUDS = [  # имя, подпись ru/en, цвет, маркер
+    ("ophiuchus", "Змееносец", "Ophiuchus", "#338ced", "circle"),
+    ("taurus", "Телец", "Taurus", "#e76624", "square"),
+    ("cra", "Южная Корона", "Corona Australis", "#00a888", "diamond"),
+    ("lupus", "Волк", "Lupus", "#e24d8b", "triangle"),
+    ("chamaeleon", "Хамелеон", "Chamaeleon", "#d28e05", "triangle-down"),
+    ("perseus", "Персей", "Perseus", "#9887ef", "cross"),
+    ("orionA", "Орион A", "Orion A", "#0aac23", "x"),
+]
+DIST = {"ophiuchus": 139, "taurus": 140, "cra": 152, "lupus": 155, "chamaeleon": 190, "perseus": 300, "orionA": 400}
+CTRL = ("ctrl_hilat", "контроль без пыли", "dust-free control", "#9aa3b5", "ring")
+
+
+def L(ru, en):
+    return {"ru": ru, "en": en}
+
+
+def rnd(x, n=4):
+    return None if x is None or (isinstance(x, float) and not math.isfinite(x)) else round(float(x), n)
+
+
+def dust():
+    d = EXO / "ism_trends"
+    env_series, dx_series, dots = [], [], []
+    for name, ru, en, col, mk in CLOUDS + [CTRL]:
+        env = json.load(open(d / f"{name}_env.json"))["env"]
+        env_series.append({"name": L(f"{ru}, {DIST[name]} пк" if name in DIST else ru, f"{en}, {DIST[name]} pc" if name in DIST else en),
+                           "color": col, "marker": mk, "line": name != CTRL[0], "hollow": name == CTRL[0],
+                           "points": [[rnd(r["Eenv_med"], 3), rnd(r["excess"]), rnd(r["excess_err"]), r["n"]] for r in env]})
+        rows = json.load(open(d / f"{name}_dx.json"))
+        pick = None
+        for e0 in ((0.0,) if name == CTRL[0] else (0.6, 0.35)):
+            for d0 in (300.0, 700.0, 900.0):
+                rr = [r for r in rows if r["E"][0] == e0 and r["d"][0] == d0]
+                if rr:
+                    pick = rr
+                    break
+            if pick:
+                break
+        if pick:
+            dx_series.append({"name": L(ru, en), "color": col, "marker": mk, "line": True, "hollow": name == CTRL[0],
+                              "dash": name == CTRL[0],
+                              "points": [[rnd(r["dx_au"], 2), rnd(r["excess"]), rnd(r["excess_err"]), r["n"]] for r in pick]})
+        m = json.load(open(d / f"{name}_matched.json"))
+        dots.append({"name": L(ru, en), "color": col, "marker": mk, "hollow": name == CTRL[0], "v": rnd(m["ratio"], 3),
+                     "e": rnd(m["ratio_err"], 3), "n": m["n_pairs"]})
+    yl = L("собственный разброс трендов блеска, ммаг/год", "intrinsic spread of brightness trends, mmag/yr")
+    return {
+        "dust_env": {"type": "xy", "x": {"label": L("покраснение облака вокруг звезды E(BP−RP)", "extinction of the surrounding cloud E(BP−RP)"), "min": 0, "max": 1.15},
+                     "y": {"label": yl, "min": 0, "max": 1.9}, "series": env_series,
+                     "xfmt": 2, "yfmt": 2, "tip": L("{name}: E = {x}, разброс {y} ± {e} ммаг/год, звёзд {n}", "{name}: E = {x}, spread {y} ± {e} mmag/yr, {n} stars")},
+        "dust_dx": {"type": "xy", "x": {"label": L("смещение луча зрения в облаке за 5,5 года Δx, а.е.", "sightline shift through the cloud in 5.5 yr Δx, AU"), "log": True, "min": 4, "max": 32, "ticks": [5, 10, 20, 30]},
+                    "y": {"label": yl, "log": True, "min": 0.35, "max": 1.4, "ticks": [0.4, 0.5, 0.7, 1.0]}, "series": dx_series,
+                    "ref": {"type": "power", "k": 0.4, "x0": 4.5, "x1": 30, "y0": 0.4, "label": "∝ Δx^0.4"},
+                    "xfmt": 1, "yfmt": 2, "tip": L("{name}: Δx = {x} а.е., разброс {y} ± {e}, звёзд {n}", "{name}: Δx = {x} AU, spread {y} ± {e}, {n} stars")},
+        "dust_ratio": {"type": "dots", "items": dots, "ref": 1.0, "min": 0.5, "max": 3.7,
+                       "x": {"label": L("во сколько раз тренды сильнее у звёзд за облаком, чем у пар без пыли с тем же блеском и цветом",
+                                        "how many times stronger the trends are behind the cloud than in dust-free pairs of the same brightness and colour")},
+                       "tip": L("{name}: {v} ± {e} ({n} пар)", "{name}: {v} ± {e} ({n} pairs)")},
+    }
+
+
+def read_csv(p):
+    with open(p) as f:
+        return list(csv.DictReader(f))
+
+
+def oc_kepler(path, unit, flags=("ok",)):
+    pts = []
+    for r in read_csv(path):
+        if r["flag"] in flags and r["oc"] not in ("", "nan"):
+            t = float(r["tc"])
+            pts.append([rnd(2009.0 + (t + 2454833 - 2454832.5) / 365.25 - 0.0, 3), rnd(float(r["oc"]) * unit, 3), rnd(float(r["tc_err"]) * unit, 3)])
+    return pts
+
+
+def bkjd_year(t):
+    # BKJD = BJD - 2454833; JD 2451545.0 = 2000.0
+    return 2000.0 + (t + 2454833.0 - 2451545.0) / 365.25
+
+
+def oc_series(path, unit, flags=("ok",), oc_col="oc", err_col="tc_err", t_col="tc"):
+    pts = []
+    for r in read_csv(path):
+        if flags and r.get("flag") not in flags:
+            continue
+        try:
+            t, oc, e = float(r[t_col]), float(r[oc_col]), float(r[err_col])
+        except (ValueError, KeyError):
+            continue
+        if math.isfinite(oc) and math.isfinite(e):
+            pts.append([rnd(bkjd_year(t), 3), rnd(oc * unit, 3), rnd(e * unit, 3)])
+    return pts
+
+
+RU_LABELS = {
+    "N-body + light-time model (0.10 Msun, retrograde; between the missions a prediction)": "модель N-тел + световое время (0,10 M☉, обратная орбита; между миссиями — прогноз)",
+    "Kepler primary eclipses (81)": "главные затмения Kepler (81)",
+    "TESS 2024 (one point per sector, 3-4 eclipses)": "TESS 2024 (точка на сектор, 3–4 затмения)",
+    "Kepler primary eclipses (245, bins of 10)": "главные затмения Kepler (245, по 10)",
+    "Kepler secondary eclipses (103 pairs, bins of 6)": "вторичные затмения Kepler (103 пары, по 6)",
+    "TESS QLP (each point 6-24 eclipses)": "TESS QLP (6–24 затмения на точку)",
+}
+
+
+def skydex_series(name):
+    """Ряды данных графика из нашей записи Skydex (те же точки, что в опубликованной записи)."""
+    import yaml
+    txt = (EXO / "skydex" / f"{name}.md").read_text()
+    front = yaml.safe_load(txt.split("\n---", 1)[0].lstrip("-\n"))
+    return front, front["viewer_data"]["plot"]
+
+
+def kepler():
+    out = {}
+    summ = json.load(open(EXO / "kepler603" / "K00564.01" / "summary.json"))
+    t0, P = summ["t0_bkjd"], summ["period"]
+
+    ours_raw = [(float(r["tc"]), float(r["tc_err"])) for r in read_csv(EXO / "kepler603" / "K00564.01" / "transit_times.csv") if r["flag"] == "ok"]
+    hol_raw = [(float(r["tc"]), float(r["err"])) for r in read_csv(EXO / "kepler603" / "holczer_564.01.csv")]
+    # одна линейная эфемерида по всем моментам (взвешенный МНК), O−C в часах
+    allp = ours_raw + hol_raw
+    E = [round((t - t0) / P) for t, _ in allp]
+    w = [1 / e ** 2 for _, e in allp]
+    sw, se, st = sum(w), sum(wi * ei for wi, ei in zip(w, E)), sum(wi * t for wi, (t, _) in zip(w, allp))
+    see, set_ = sum(wi * ei * ei for wi, ei in zip(w, E)), sum(wi * ei * t for wi, ei, (t, _) in zip(w, E, allp))
+    P1 = (sw * set_ - se * st) / (sw * see - se * se)
+    T1 = (st - P1 * se) / sw
+
+    def oc_h(t):
+        return (t - (T1 + round((t - T1) / P1) * P1)) * 24.0
+    ours = [[rnd(bkjd_year(t), 3), rnd(oc_h(t), 2), rnd(e * 24, 2)] for t, e in ours_raw]
+    hol = [[rnd(bkjd_year(t), 3), rnd(oc_h(t), 2), rnd(e * 24, 2)] for t, e in hol_raw]
+    out["k603_oc"] = {"type": "xy", "x": {"label": L("год", "year"), "min": 2009.2, "max": 2013.5, "ticks": [2010, 2011, 2012, 2013]},
+                      "y": {"label": L("время транзита минус линейное расписание, ч", "transit time minus linear ephemeris, h")},
+                      "series": [{"name": L("Holczer et al. 2016", "Holczer et al. 2016"), "color": "#e76624", "marker": "diamond", "line": False, "points": hol},
+                                 {"name": L("наши измерения (Kepler)", "this work (Kepler)"), "color": "#338ced", "marker": "circle", "line": False, "points": ours}],
+                      "xfmt": 2, "yfmt": 1, "tip": L("{name}, {x}: {y} ± {e} ч", "{name}, {x}: {y} ± {e} h")}
+    cols = ["#338ced", "#d28e05", "#e76624"]
+    marks = ["circle", "square", "diamond"]
+    for key, name in (("k190_oc", "koi-190-retrograde-third-star"), ("k6017_oc", "koi-6017-third-body")):
+        _, plot = skydex_series(name)
+        ser, k = [], 0
+        for srs in plot["series"]:
+            is_line = srs.get("style") == "line"
+            ser.append({"name": L(RU_LABELS.get(srs["label"], srs["label"]), srs["label"]), "color": "#9aa3b5" if is_line else cols[k % 3],
+                        "marker": None if is_line else marks[k % 3], "line": is_line, "model": is_line,
+                        "points": [[rnd(q[0], 4), rnd(q[1], 2), rnd(q[2], 2) if len(q) > 2 and not is_line else None] for q in srs["points"]]})
+            if not is_line:
+                k += 1
+        if key == "k6017_oc":  # прогноз параболы, подогнанной только по Kepler, на моменты сезонов TESS
+            tx = [q[0] for q in ser[-1]["points"]]
+            ser.append({"name": L("прогноз параболы Kepler", "Kepler-only parabola prediction"), "color": "#e24d8b", "marker": "triangle-down",
+                        "hollow": True, "line": False, "points": [[x, y, None] for x, y in zip(tx, (-81, -137, -201))]})
+        out[key] = {"type": "xy", "x": {"label": L("год", "year")},
+                    "y": {"label": L("время затмения минус линейное расписание, мин", "eclipse time minus linear ephemeris, min")},
+                    "series": ser, "xfmt": 2, "yfmt": 1, "tip": L("{name}, {x}: {y} ± {e} мин", "{name}, {x}: {y} ± {e} min")}
+    return out
+
+
+def gaia():
+    rows = read_csv(EXO / "gaia_dr4" / "accel_hosts" / "planet_hosts_accel.csv")
+    r = next(x for x in rows if "Kepler-1130" in x["names"])
+    ar, ad = float(r["acceleration_ra"]), float(r["acceleration_dec"])
+    era, ede = float(r["acceleration_ra_error"]), float(r["acceleration_dec_error"])
+    comp = [x for x in read_csv(EXO / "gaia_dr4" / "accel_hosts" / "furlan17_companions.csv") if x["KOI"] == "2169"]
+    return {"k1130": {"type": "vector", "acc": [ar, ad], "acc_err": [era, ede],
+                      "acc_pa": rnd(math.degrees(math.atan2(ar, ad)) % 360, 1),
+                      "acc_mag": rnd(math.hypot(ar, ad), 3),
+                      "companions": [{"sep": float(c["Sep"]), "pa": float(c["PA"])} for c in comp]}}
+
+
+IMAGES = {
+    "ism_trends.png": EXO / "ism_trends" / "ism_trends.png",
+    "taurus_top_lightcurves.png": EXO / "ism_trends" / "taurus_top_lightcurves.png",
+    "k603_fig1_oc.png": EXO / "kepler603" / "paper" / "fig1_oc.png",
+    "k603_fig4_forecast.png": EXO / "kepler603" / "paper" / "fig4_forecast_v2.png",
+    "k603_dynamics_fit.png": EXO / "kepler603" / "dynamics_fit.png",
+    "koi190_fig1.png": EXO / "fp_ss_shallow" / "K00190.01" / "note" / "fig1.png",
+    "koi6017_oc_kepler_tess.png": EXO / "fp_ss_shallow" / "K06017.01" / "oc_kepler_tess.png",
+    "kepler74_oc_models.png": EXO / "kepler74" / "oc_models.png",
+    "koi2677.png": EXO / "gaia_dr4" / "koi_hosts" / "kepler_K02677.01.png",
+    "koi5850.png": EXO / "gaia_dr4" / "koi_hosts" / "kepler_K05850.01.png",
+    "k2bd_limits.png": EXO / "k2_young_bd" / "note" / "fig_limits.png",
+    "ttv_sensitivity.png": EXO / "single_events" / "injection_nokoi_quiet2" / "sensitivity.png",
+    "mm_summary_cmd.png": MM / "figures" / "summary_dr4_cmd.png",
+    "mm_epsilon_limits.png": MM / "figures" / "epsilon_limits.png",
+    "mm_bondi_limits.png": MM / "figures" / "bondi_limits.png",
+    "mm_mirror_wd.png": MM / "figures" / "mirror_wd.png",
+}
+
+
+def main():
+    charts = {}
+    charts.update(dust())
+    charts.update(kepler())
+    charts.update(gaia())
+    (SITE / "data").mkdir(exist_ok=True)
+    json.dump(charts, open(SITE / "data" / "charts.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    (SITE / "img").mkdir(exist_ok=True)
+    for dst, src in IMAGES.items():
+        if src.exists():
+            shutil.copy2(src, SITE / "img" / dst)
+        else:
+            print("missing", src)
+    print({k: (len(v.get("series", v.get("items", []))) if isinstance(v, dict) else 0) for k, v in charts.items()})
+
+
+if __name__ == "__main__":
+    main()

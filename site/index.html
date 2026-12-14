@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astro — независимые исследования по открытым данным · independent research with open data</title>
+  <meta name="description" content="Kepler, TESS, Gaia DR4: AU-scale interstellar dust, hidden planets and stars, mirror stars, cosmic web. Independent research with open data.">
+  <meta property="og:title" content="Astro — independent research with open data">
+  <meta property="og:description" content="AU-scale dust from Gaia DR4, a hidden giant in Kepler-603, triple stars, mirror-star limits and more.">
+  <meta property="og:image" content="img/ism_trends.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ffc36b'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%238fb8ff' stroke-width='2' transform='rotate(-25 16 16)'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="#"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="7" fill="#ffc36b"/><ellipse cx="16" cy="16" rx="14" ry="5" fill="none" stroke="#8fb8ff" stroke-width="2" transform="rotate(-25 16 16)"/></svg><span>ASTRO</span></a>
+    <nav class="nav" id="nav"></nav>
+    <div class="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div>
+    <a class="gh" href="https://github.com/VladimirMoor/Astro" title="GitHub" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+  </header>
+
+  <div class="hero">
+    <canvas id="stars"></canvas>
+    <div class="hero-in">
+      <h1 id="hero-title"></h1>
+      <p id="hero-sub"></p>
+      <div class="stats" id="hero-stats"></div>
+    </div>
+    <div class="scroll-hint" id="hint"></div>
+  </div>
+
+  <div class="toc" id="toc"></div>
+  <main id="main"></main>
+  <footer id="foot"></footer>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+
+  <script src="js/content.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/anim.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
