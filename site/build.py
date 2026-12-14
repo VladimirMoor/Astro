@@ -4,6 +4,8 @@
 """
 import csv
 import json
+
+import numpy as np
 import math
 import pathlib
 import shutil
@@ -74,10 +76,39 @@ def dust():
                    "points": [[rnd(comb["rp_g"], 3), rnd(comb["bp_g"], 3), rnd(comb["cov"][0][0] ** 0.5, 3), None, rnd(comb["cov"][1][1] ** 0.5, 3)]]})
     chroma.append({"name": L("пыль (закон поглощения)", "dust (extinction law)"), "color": "#ffffff", "marker": "cross", "r": 9,
                    "points": [[rnd(comb["dust"][1], 3), rnd(comb["dust"][0], 3), None]]})
-    chroma.append({"name": L("нагрев/остывание звезды", "stellar temperature change"), "color": "#c3c8de", "marker": "square", "r": 7,
-                   "points": [[rnd(comb["teff"][1], 3), rnd(comb["teff"][0], 3), None]]})
+    sm = json.load(open(d / "star_colours.json"))["models"]
+    for key, ru, en, mk in (("heating/cooling (Gaia colours)", "нагрев/остывание звезды", "stellar heating/cooling", "square"),
+                            ("spots kappa=0.8", "холодные пятна", "cool starspots", "triangle-down"),
+                            ("spots kappa=1.1", "горячие факелы", "hot faculae", "diamond")):
+        chroma.append({"name": L(ru, en), "color": "#c3c8de", "marker": mk, "hollow": key != "heating/cooling (Gaia colours)", "r": 7,
+                       "points": [[rnd(sm[key]["rp_g"], 3), rnd(sm[key]["bp_g"], 3), None]]})
     chroma.append({"name": L("серое изменение (без цвета)", "grey change (no colour)"), "color": "#c3c8de", "marker": "x", "r": 8,
                    "points": [[1.0, 1.0, None]]})
+    fx = json.load(open(d / "dx_fit.json"))
+    tests = json.load(open(d / "dx_fit_tests.json"))
+    fa = fx["fit_all"]
+    beta, gam = fa["beta"], fa["gamma"]
+    dxfit = []
+    for name, ru, en, col, mk in CLOUDS:
+        rr = sorted([r for r in fx["cells"] if r["name"] == name], key=lambda r: r["dx"])
+        if not rr:
+            continue
+        pts = []
+        for r in rr:
+            nrm = fa["A"][name] * (r["E"] / 0.7) ** (2 * gam)
+            pts.append([rnd(r["dx"], 2), rnd(r["D"] / nrm, 3), rnd(r["D_err"] / nrm, 3), r["n"]])
+        dxfit.append({"name": L(ru, en), "color": col, "marker": mk, "points": pts})
+    a_med = float(np.median(list(fa["A"].values())))
+    cpts = sorted([[rnd(r["dx"], 2), rnd(r["D"] / a_med, 3), rnd(r["D_err"] / a_med, 3), r["n"]]
+                   for rr in tests["control_cells"].values() for r in rr if r["dx"] <= 32], key=lambda q: q[0])
+    dxfit.append({"name": L("поле без пыли", "dust-free field"), "color": "#9aa3b5", "marker": "circle", "hollow": True, "points": cpts})
+    xs = [1.5 + 0.5 * k for k in range(62)]
+    dxfit.append({"name": L(f"подгонка: β = {beta:.2f} ± {fa['beta_err']:.2f}".replace(".", ","), f"fit: β = {beta:.2f} ± {fa['beta_err']:.2f}"),
+                  "color": "#ffffff", "line": True, "model": True, "points": [[x, rnd((x / 15) ** (2 * beta), 3), None] for x in xs]})
+    dxfit.append({"name": L("колмогоровская турбулентность, β = 5/6", "Kolmogorov turbulence, β = 5/6"), "color": "#c3c8de", "line": True,
+                  "model": True, "dash": True, "points": [[x, rnd((x / 15) ** (5 / 3), 3), None] for x in xs]})
+    dxfit.append({"name": L("газ HI по пульсарам, β = 0,375", "HI gas from pulsars, β = 0.375"), "color": "#7d84a8", "line": True,
+                  "model": True, "dash": True, "points": [[x, rnd((x / 15) ** 0.75, 3), None] for x in xs]})
     yl = L("собственный разброс трендов блеска, ммаг/год", "intrinsic spread of brightness trends, mmag/yr")
     return {
         "dust_chroma": {"type": "xy", "height": 420, "x": {"label": L("ΔRP / ΔG: насколько меняется красная полоса относительно G", "ΔRP / ΔG: change in the red band relative to G"), "min": 0.2, "max": 1.15},
@@ -87,10 +118,10 @@ def dust():
         "dust_env": {"type": "xy", "x": {"label": L("покраснение облака вокруг звезды E(BP−RP)", "extinction of the surrounding cloud E(BP−RP)"), "min": 0, "max": 1.15},
                      "y": {"label": yl, "min": 0, "max": 1.9}, "series": env_series,
                      "xfmt": 2, "yfmt": 2, "tip": L("{name}: E = {x}, разброс {y} ± {e} ммаг/год, звёзд {n}", "{name}: E = {x}, spread {y} ± {e} mmag/yr, {n} stars")},
-        "dust_dx": {"type": "xy", "x": {"label": L("смещение луча зрения в облаке за 5,5 года Δx, а.е.", "sightline shift through the cloud in 5.5 yr Δx, AU"), "log": True, "min": 4, "max": 32, "ticks": [5, 10, 20, 30]},
-                    "y": {"label": yl, "log": True, "min": 0.35, "max": 1.4, "ticks": [0.4, 0.5, 0.7, 1.0]}, "series": dx_series,
-                    "ref": {"type": "power", "k": 0.4, "x0": 4.5, "x1": 30, "y0": 0.4, "label": "∝ Δx^0.4"},
-                    "xfmt": 1, "yfmt": 2, "tip": L("{name}: Δx = {x} а.е., разброс {y} ± {e}, звёзд {n}", "{name}: Δx = {x} AU, spread {y} ± {e}, {n} stars")},
+        "dust_dx": {"type": "xy", "height": 400, "x": {"label": L("смещение луча зрения в облаке за 5,5 года Δx, а.е.", "sightline shift through the cloud in 5.5 yr Δx, AU"), "min": 0, "max": 32},
+                    "y": {"label": L("вклад пыли (1 при Δx = 15 а.е.)", "dust contribution (1 at Δx = 15 AU)"), "min": -1.6, "max": 4.2},
+                    "series": dxfit, "xfmt": 1, "yfmt": 2,
+                    "tip": L("{name}: Δx = {x} а.е., вклад {y} ± {e}, пар {n}", "{name}: Δx = {x} AU, contribution {y} ± {e}, {n} pairs")},
         "dust_ratio": {"type": "dots", "items": dots, "ref": 1.0, "min": 0.5, "max": 3.7,
                        "x": {"label": L("во сколько раз тренды сильнее у звёзд за облаком, чем у пар без пыли с тем же блеском и цветом",
                                         "how many times stronger the trends are behind the cloud than in dust-free pairs of the same brightness and colour")},
