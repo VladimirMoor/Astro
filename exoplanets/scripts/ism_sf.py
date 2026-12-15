@@ -314,7 +314,9 @@ def cloud_cells2(name, ngroups=3, nboot=200, seed=11, clip=8.0, rot=0.0, plx=Tru
     ok = (ja >= 0) & (jb >= 0)
     a, b, ja, jb = a[ok], b[ok], ja[ok], jb[ok]
     (px, py), dc = CLOUD[name]
-    if pm is not None:
+    if callable(pm):  # движение облака своё для каждой звезды: pm(s, a) -> (массив pmra, массив pmdec)
+        px, py = pm(s, a)
+    elif pm is not None:
         px, py = pm
     if rot:
         r_ = np.radians(rot)
