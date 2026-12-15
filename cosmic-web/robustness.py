@@ -21,7 +21,7 @@ data/robustness_lognormal.json (6).
    галактики с наибольшей звёздной массой до плотности SDSS; реальное пространство и красные смещения по трём осям.
    Файл (1.6 ГБ, не в git): https://halos.as.arizona.edu/UniverseMachine/DR1/SFR/sfr_catalog_0.933967.bin → data/um/.
    Выход: data/robustness_um.json.
-Запуск: python robustness.py [fog] [toy] | lum | env | lop | lognormal [fine] | um [sat|fof|pooled] | groups [dilution|pooled]
+Запуск: python robustness.py [fog] [toy] | lum | env | lop | lognormal [fine] | um [sat|fof|pooled] | groups [dilution|pooled] | lumcmp | shape
 (8: одна галактика на группу Tempel; um sat — то же для мока: без спутников против прореживания)
 """
 import json
@@ -421,7 +421,77 @@ def lum_tests():
 
 
 # ---------- 4. где дефицит: симметрия в зависимости от размера ячейки ----------
-def cell_table(P, core, lopsided=None):
+def cell_shape(h):
+    """Отношение малой оси к большой (sqrt λmin/λmax тензора второго момента) и средней к большой для выпуклого многогранника."""
+    X = h.points[h.simplices]
+    ref = h.points[h.vertices].mean(0)
+    A, B, C = X[:, 0] - ref, X[:, 1] - ref, X[:, 2] - ref
+    w = np.abs(np.einsum("ij,ij->i", A, np.cross(B, C))) / 6
+    V = w.sum()
+    cen = ((A + B + C) / 4 * w[:, None]).sum(0) / V
+    S = A + B + C
+    M = np.einsum("t,tij->ij", w / 20, np.einsum("ti,tj->tij", A, A) + np.einsum("ti,tj->tij", B, B)
+                  + np.einsum("ti,tj->tij", C, C) + np.einsum("ti,tj->tij", S, S))
+    lam = np.sort(np.linalg.eigvalsh(M / V - np.outer(cen, cen)))
+    return float(np.sqrt(lam[0] / lam[2])), float(np.sqrt(lam[1] / lam[2]))
+
+
+def matched_excess(Xg, Sg, Fg, Xr, Sr, Fr, nb=5):
+    """Избыток симметрии при одинаковых F и одинаковом значении признака X (бины по квантилям случайных)."""
+    edges = np.quantile(Xr, np.linspace(0, 1, nb + 1))
+    edges[0], edges[-1] = -np.inf, np.inf
+    bins, tn = [], [0.0, 0.0, 0.0]
+    for k in range(nb):
+        mg = (Xg >= edges[k]) & (Xg < edges[k + 1]); mr = (Xr >= edges[k]) & (Xr < edges[k + 1])
+        num = var = n = 0.0
+        for f in FS:
+            a, b = Sg[mg & (Fg == f)], Sr[mr & (Fr == f)]
+            if len(a) < 20 or len(b) < 20:
+                continue
+            p0 = b.mean()
+            num += len(a) * (a.mean() - p0); var += len(a) * p0 * (1 - p0) + len(a) ** 2 * p0 * (1 - p0) / len(b); n += len(a)
+        bins.append({"lo": float(edges[k]), "hi": float(edges[k + 1]), "frac_g": float(mg.mean()), "sym_r": float(Sr[mr].mean()),
+                     "excess_sym": num / max(n, 1), "err": float(np.sqrt(var)) / max(n, 1), "cells": int(n)})
+        tn[0] += num; tn[1] += var; tn[2] += n
+    return {"bins": bins, "matched": {"excess_sym": tn[0] / tn[2], "err": float(np.sqrt(tn[1])) / tn[2]}}
+
+
+def shape_tests(n_core=40000, pad=50.0):
+    """Вытянутость ячеек (нити, стенки): если дефицит от неё, то при тех же F и форме он исчезает.
+    SDSS (z-пространство, web.py-выборка против случайных) и мок UM (реальное и z-пространство против Пуассона)."""
+    out = {}
+    def run(tag, Pg, cg, Pr, cr):
+        sg, sr = [], []
+        Fg, Sg, _ = cell_table(Pg, cg, shape=sg)
+        Fr, Sr, _ = cell_table(Pr, cr, shape=sr)
+        sg, sr = np.array(sg), np.array(sr)
+        raw = matched_excess(np.zeros(len(Fg)), Sg, Fg, np.zeros(len(Fr)), Sr, Fr, nb=1)["matched"]
+        m = matched_excess(sg[:, 0], Sg, Fg, sr[:, 0], Sr, Fr)
+        # симметрия случайных ячеек в зависимости от формы при том же F
+        out[tag] = {"raw": raw, "by_c_over_a": m, "median_c_over_a": {"g": float(np.median(sg[:, 0])), "r": float(np.median(sr[:, 0]))},
+                    "median_b_over_a": {"g": float(np.median(sg[:, 1])), "r": float(np.median(sr[:, 1]))}}
+        print(f"  {tag}: median c/a {np.median(sg[:, 0]):.3f} vs {np.median(sr[:, 0]):.3f}; raw {100 * raw['excess_sym']:+.2f} ± {100 * raw['err']:.2f}; matched in F and c/a {100 * m['matched']['excess_sym']:+.2f} ± {100 * m['matched']['err']:.2f} pp", flush=True)
+        for b in m["bins"]:
+            print(f"     c/a {b['lo']:.2f}..{b['hi']:.2f}: galaxies {100 * b['frac_g']:.0f}%, random sym {b['sym_r']:.3f}, excess {100 * b['excess_sym']:+.2f} ± {100 * b['err']:.2f}", flush=True)
+    ra, dec, z, M = sdss_sample()
+    sel = M < -20.55
+    r, d, zz = ra[sel], dec[sel], z[sel]
+    Pr, cr = matched_random(len(r), 100)
+    run("sdss_zspace", web.xyz(r, d, web.D(zz)), np.where(web.in_core(r, d, zz))[0], Pr, cr)
+    nbar, _ = sdss_density()
+    X, dS, L_box, info = um_galaxies(nbar)
+    Z = X.copy(); Z[:, 2] = (Z[:, 2] + dS[:, 2]) % L_box
+    rng = np.random.default_rng(21)
+    Q = rng.random((rng.poisson(nbar * L_box ** 3), 3)) * L_box
+    cq = np.sort(rng.choice(len(Q), n_core, replace=False))
+    core = np.sort(np.random.default_rng(5).choice(len(X), n_core, replace=False))
+    QP = periodic_pad(Q, L_box, pad)
+    run("um_real", periodic_pad(X, L_box, pad), core, QP, cq)
+    run("um_zspace", periodic_pad(Z, L_box, pad), core, QP, cq)
+    return out
+
+
+def cell_table(P, core, lopsided=None, shape=None):
     """По ячейке: F, симметрична ли, ln объёма (только разрешённые ячейки с конечным объёмом)."""
     G = face_graphs_from_delaunay(P, set(np.asarray(core).tolist()))
     keys = list(G.keys())
@@ -440,6 +510,8 @@ def cell_table(P, core, lopsided=None):
             w = np.abs(np.einsum("ij,ij->i", X[:, 0] - ref, np.cross(X[:, 1] - ref, X[:, 2] - ref))) / 6
             cen = ((X.sum(1) + ref) / 4 * w[:, None]).sum(0) / w.sum()
             lopsided.append(np.linalg.norm(P[i] - cen) / h.volume ** (1 / 3))
+        if shape is not None:
+            shape.append(cell_shape(h))
     return np.array(F), np.array(S), np.array(LV)
 
 
@@ -871,6 +943,51 @@ def um_pooled(n_extra=4, n_core=50000, pad=50.0):
     return out
 
 
+def lum_compare(n_ref=3, n_core=50000, pad=50.0):
+    """Зависимость от порога светимости: SDSS (объединённые эталоны: сохранённый + n_ref новых) и мок UM при той же
+    плотности, что у каждого порога SDSS (самые массивные по наблюдаемой звёздной массе), реальное и z-пространство."""
+    lum = json.loads((HERE / "data" / "robustness_lum.json").read_text())
+    nbar0, _ = sdss_density()
+    tags = ["M<-20.55", "M<-21.0", "M<-21.5", "M<-22.0"]
+    out = {"sdss": {}, "um": {}}
+    h = np.memmap(UM_FILE, dtype=UM_DTYPE, mode="r")
+    L_box = UM_BOX / UM_H
+    allsm = np.asarray(h["obs_sm"])
+    Hz = 100 * UM_H * np.sqrt(UM_OM / UM_A ** 3 + 1 - UM_OM)
+    for k, tag in enumerate(tags):
+        g = lum[tag]["galaxies"]
+        g["byF"] = {int(f): v for f, v in g["byF"].items()}
+        rr = [lum[tag]["random"]]
+        rr[0]["byF"] = {int(f): v for f, v in rr[0]["byF"].items()}
+        for j in range(n_ref):
+            Pr, core_r = matched_random(lum[tag]["n"], 700 + 10 * k + j)
+            rr.append(cell_stats(Pr, core_r))
+        e = excess(g, pooled_ref(rr))
+        out["sdss"][tag] = {"n": lum[tag]["n"], "cells": g["cells"], **e}
+        print(f"  SDSS {tag:9s} n {lum[tag]['n']:6d} excess {100 * e['excess_sym']:+.2f} ± {100 * e['err']:.2f} pp (single ref {100 * g['vs_random']['excess_sym']:+.2f})", flush=True)
+        nbar = nbar0 * lum[tag]["n"] / lum["M<-20.55"]["n"]
+        n = int(round(nbar * L_box ** 3))
+        sel = np.argpartition(-allsm, n)[:n]
+        pos = np.asarray(h["pos"][sel], dtype=np.float64)
+        X = (pos[:, :3] / UM_H) % L_box
+        Z = X.copy()
+        Z[:, 2] = (Z[:, 2] + pos[:, 5] / (UM_A * Hz)) % L_box
+        rng = np.random.default_rng(900 + k)
+        refs = []
+        for j in range(n_ref + 1):
+            Q = rng.random((rng.poisson(nbar * L_box ** 3), 3)) * L_box
+            refs.append(cell_stats(periodic_pad(Q, L_box, pad), np.sort(rng.choice(len(Q), min(n_core, len(Q)), replace=False))))
+        ref = pooled_ref(refs)
+        core = np.sort(np.random.default_rng(5).choice(n, min(n_core, n), replace=False))
+        res = {"n": n, "log_sm_min": float(np.log10(allsm[sel].min()))}
+        for name, P in (("real", X), ("zspace", Z)):
+            r = cell_stats(periodic_pad(P, L_box, pad), core)
+            res[name] = {"cells": r["cells"], "sd_log_volume": r["sd_log_volume"], **excess(r, ref)}
+        out["um"][tag] = res
+        print(f"  UM   {tag:9s} n {n:6d} log M* > {res['log_sm_min']:.2f}: real {100 * res['real']['excess_sym']:+.2f} ± {100 * res['real']['err']:.2f}, z-space {100 * res['zspace']['excess_sym']:+.2f} ± {100 * res['zspace']['err']:.2f} pp", flush=True)
+    return out
+
+
 if __name__ == "__main__":
     what = sys.argv[1:] or ["fog", "toy"]
     path = HERE / "data" / "robustness.json"
@@ -912,6 +1029,12 @@ if __name__ == "__main__":
         sys.exit(0)
     if "env" in what:
         (HERE / "data" / "robustness_env.json").write_text(json.dumps(env_tests(), indent=1))
+        sys.exit(0)
+    if "shape" in what:
+        (HERE / "data" / "robustness_shape.json").write_text(json.dumps(shape_tests(), indent=1))
+        sys.exit(0)
+    if "lumcmp" in what:
+        (HERE / "data" / "robustness_lumcmp.json").write_text(json.dumps(lum_compare(), indent=1))
         sys.exit(0)
     if "lum" in what:  # отдельный файл, чтобы не мешать параллельному запуску fog/toy
         lp = HERE / "data" / "robustness_lum.json"

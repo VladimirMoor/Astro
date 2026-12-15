@@ -205,6 +205,25 @@ scatter (cells share faces, so neighbouring cells are not independent: random se
 more than binomial in the total symmetric share). Numbers compared across different sample sizes need pooled references;
 comparisons at the same size (one per group vs dilution) are not affected.
 
+**11. Luminosity dependence: SDSS against the N-body prediction.** `robustness.py lumcmp`, `data/robustness_lumcmp.json`.
+SDSS thresholds of section 4 with pooled references (four random sets each); the mock at the same density as each threshold
+(most massive galaxies by observed stellar mass; redshift space along one axis; four pooled Poisson references):
+
+| M_r < | SDSS (redshift space) | UniverseMachine, redshift space | UniverseMachine, real space |
+|---|---|---|---|
+| −20.55 | −1.20 ± 0.20 pp | −1.52 ± 0.18 pp | −2.33 ± 0.19 pp |
+| −21.0 | −1.79 ± 0.26 pp | −1.49 ± 0.18 pp | −2.64 ± 0.19 pp |
+| −21.5 | −1.55 ± 0.39 pp | −1.14 ± 0.20 pp | −2.27 ± 0.21 pp |
+| −22.0 | −1.76 ± 0.64 pp | −1.58 ± 0.33 pp | −2.25 ± 0.34 pp |
+
+The deficit does not depend on the threshold, in SDSS and in the mock alike, and SDSS follows the mock in redshift space at
+every threshold. The weak −0.65 pp at M_r < −22 in section 4 was the noise of a single random reference (−1.76 with the
+pooled one). The mock values for the full sample differ by ~0.2 pp between runs with different references and line-of-sight
+axes (−1.52 here against −1.29 for the mean of three axes in section 9), which is the realistic error.
+
+**Not run yet:** `robustness.py shape` — whether elongated (filament/wall) cell shapes explain the deficit (axis ratio c/a
+of each cell from its second-moment tensor, matching in F and c/a). Code written and unit-tested on boxes, not run on data.
+
 **DESI DR1** (independent survey, official randoms with the real footprint) was the next step; the DESI public data server
 (data.desi.lbl.gov) returned 504 on 2026-12-14, to be retried.
 
