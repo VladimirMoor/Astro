@@ -13,3 +13,4 @@ cosmic-web/data/sdss_mgs.csv
 # Tempel et al. 2017 group catalogue extract (re-download: cosmic-web/RESULTS.md)
 cosmic-web/data/tempel/
 cosmic-web/data/camb_uchuu_matterpower_z0.dat
+cosmic-web/data/um/

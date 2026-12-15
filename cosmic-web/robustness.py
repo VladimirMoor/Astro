@@ -17,7 +17,12 @@
    и с добавочной дисперсией скоростей (пальцы Бога); эталон — пуассоновские точки в том же кубе.
 Выход: data/robustness.json (1, 2), data/robustness_lum.json (3), data/robustness_env.json (4), data/robustness_lop.json (5),
 data/robustness_lognormal.json (6).
-Запуск: python robustness.py [fog] [toy] | lum | env | lop | lognormal [fine]
+7. um: N-body мок — UniverseMachine DR1 на Bolshoi-Planck (Behroozi et al. 2019), снимок a = 0.933967 (z = 0.071),
+   галактики с наибольшей звёздной массой до плотности SDSS; реальное пространство и красные смещения по трём осям.
+   Файл (1.6 ГБ, не в git): https://halos.as.arizona.edu/UniverseMachine/DR1/SFR/sfr_catalog_0.933967.bin → data/um/.
+   Выход: data/robustness_um.json.
+Запуск: python robustness.py [fog] [toy] | lum | env | lop | lognormal [fine] | um [sat|fof|pooled] | groups [dilution|pooled]
+(8: одна галактика на группу Tempel; um sat — то же для мока: без спутников против прореживания)
 """
 import json
 import pathlib
@@ -77,7 +82,7 @@ def excess(res, ref):
 
 
 # ---------- 1. пальцы Бога ----------
-def tempel_sample():
+def tempel_sample(groups=False):
     rows = []
     for f in sorted((HERE / "data" / "tempel").glob("t_*.tsv")):
         for line in f.read_text().splitlines():
@@ -85,17 +90,128 @@ def tempel_sample():
                 continue
             p = line.split("\t")
             try:
-                rows.append([float(p[k]) for k in (3, 4, 5, 6, 7, 8, 9)])
+                rows.append([float(p[k]) for k in (3, 4, 5, 6, 7, 8, 9, 1)])
             except ValueError:
                 continue
     a = np.array(rows)
-    z, dist, distc, ra, dec, Mr, mr = a.T
+    z, dist, distc, ra, dec, Mr, mr, gid = a.T
     # объёмно-ограниченная выборка: предел по абсолютной величине — самые слабые галактики, ещё видимые при z = 0.1
     edge = (z > 0.095) & (z < 0.10)
     M_lim = float(np.percentile(Mr[edge], 99.0))
     keep = (Mr < M_lim) & (z > web.Z_MIN) & (z < web.Z_MAX)
     print(f"Tempel: {len(a)} galaxies, volume-limited M_r < {M_lim:.2f}: {keep.sum()}")
+    if groups:
+        return ra[keep], dec[keep], z[keep], dist[keep], distc[keep], Mr[keep], gid[keep].astype(np.int64)
     return ra[keep], dec[keep], z[keep], dist[keep], distc[keep], M_lim
+
+
+def group_dilution(g, seeds=range(20, 26)):
+    """Разброс избытка между реализациями случайного прореживания до числа «одна на группу» (эталоны — те же случайные точки)."""
+    ra, dec, z, dist, distc, Mr, gid = tempel_sample(groups=True)
+    n = g["n_one"]
+    P_r, core_r = random_like(dist, z, n, 10 + n % 7)
+    ref = cell_stats(P_r, core_r)
+    res = {"distcor": [], "dist": []}
+    for sd in seeds:
+        idx = np.sort(np.random.default_rng(sd).choice(len(ra), n, replace=False))
+        core = np.where(web.in_core(ra[idx], dec[idx], z[idx]))[0]
+        for tag, d in (("distcor", distc), ("dist", dist)):
+            e = excess(cell_stats(web.xyz(ra[idx], dec[idx], d[idx]), core), ref)["excess_sym"]
+            res[tag].append(e)
+            print(f"  dilution seed {sd} {tag:8s} excess {100 * e:+.2f} pp", flush=True)
+    for tag in res:
+        v = np.array(res[tag])
+        print(f"  {tag}: mean {100 * v.mean():+.2f}, sd {100 * v.std(ddof=1):.2f} pp; one per group {100 * g['runs'][f'one_per_group_{tag}']['vs_random']['excess_sym']:+.2f}")
+    return res
+
+
+def pooled_ref(refs):
+    """Объединение нескольких эталонов: суммы по числу граней."""
+    out = {"byF": {}}
+    for f in FS:
+        rs = [r["byF"][f] for r in refs if f in r["byF"]]
+        if rs:
+            n = sum(b["n"] for b in rs)
+            out["byF"][f] = {"n": n, "sym": sum(b["n"] * b["sym"] for b in rs) / n}
+    return out
+
+
+def group_pooled(n_ref_seeds=4, dil_seeds=range(20, 26)):
+    """Повтор теста групп SDSS с объединёнными эталонами (по n_ref_seeds реализаций случайных точек на каждый размер):
+    шум эталона общий для всех прореживаний и не виден в их разбросе."""
+    ra, dec, z, dist, distc, Mr, gid = tempel_sample(groups=True)
+    iso = gid == 0
+    gid[iso] = -1 - np.arange(iso.sum())
+    order = np.lexsort((Mr, gid))
+    first = np.ones(len(order), bool)
+    first[1:] = gid[order][1:] != gid[order][:-1]
+    one = np.sort(order[first])
+    refs = {}
+    for n in (len(ra), len(one)):
+        rr = []
+        for k in range(n_ref_seeds):
+            P_r, core_r = random_like(dist, z, n, 1000 + 17 * k + n % 5)
+            rr.append(cell_stats(P_r, core_r))
+            print(f"  ref N {n} seed {k}: sym {rr[-1]['sym']:.4f}", flush=True)
+        refs[n] = pooled_ref(rr)
+    sel = {"all": np.arange(len(ra)), "one_per_group": one}
+    for sd in dil_seeds:
+        sel[f"dilution{sd}"] = np.sort(np.random.default_rng(sd).choice(len(ra), len(one), replace=False))
+    out = {"n_ref_seeds": n_ref_seeds, "runs": {}}
+    for name, idx in sel.items():
+        core = np.where(web.in_core(ra[idx], dec[idx], z[idx]))[0]
+        for tag, d in (("distcor", distc), ("dist", dist)):
+            r = cell_stats(web.xyz(ra[idx], dec[idx], d[idx]), core)
+            r["vs_random"] = excess(r, refs[len(idx)])
+            out["runs"][f"{name}_{tag}"] = r
+            print(f"  {name:14s} {tag:8s} excess {100 * r['vs_random']['excess_sym']:+.2f} ± {100 * r['vs_random']['err']:.2f} pp", flush=True)
+    for tag in ("distcor", "dist"):
+        v = np.array([out["runs"][f"dilution{sd}_{tag}"]["vs_random"]["excess_sym"] for sd in dil_seeds])
+        out[f"dilution_{tag}"] = {"mean": float(v.mean()), "sd": float(v.std(ddof=1))}
+        print(f"  {tag}: all {100 * out['runs'][f'all_{tag}']['vs_random']['excess_sym']:+.2f}, one per group {100 * out['runs'][f'one_per_group_{tag}']['vs_random']['excess_sym']:+.2f}, dilution {100 * v.mean():+.2f} (sd {100 * v.std(ddof=1):.2f})")
+    return out
+
+
+def random_like(dist, z, n, seed):
+    """Случайные точки в области SDSS с распределением по расстоянию как у однородной выборки."""
+    rng = np.random.default_rng(seed)
+    d0, d1 = dist.min(), dist.max()
+    d_r = np.cbrt(d0 ** 3 + rng.random(n) * (d1 ** 3 - d0 ** 3))
+    ra_r = rng.uniform(*web.RA, n)
+    dec_r = np.degrees(np.arcsin(rng.uniform(*np.sin(np.radians(web.DEC)), n)))
+    z_r = np.interp(d_r, np.sort(dist), np.sort(z))
+    return web.xyz(ra_r, dec_r, d_r), np.where(web.in_core(ra_r, dec_r, z_r))[0]
+
+
+def group_tests():
+    """Группы: одна (самая яркая) галактика на группу против всех галактик и против случайного прореживания до того же числа."""
+    ra, dec, z, dist, distc, Mr, gid = tempel_sample(groups=True)
+    iso = gid == 0  # GroupID = 0 — одиночная галактика: каждой свой номер
+    gid[iso] = -1 - np.arange(iso.sum())
+    order = np.lexsort((Mr, gid))  # внутри группы — по яркости
+    first = np.ones(len(order), bool)
+    first[1:] = gid[order][1:] != gid[order][:-1]
+    one = np.sort(order[first])
+    mult = np.bincount(np.unique(gid, return_inverse=True)[1])
+    print(f"  {len(ra)} galaxies in {len(mult)} groups; one per group: {len(one)}; in groups of >=2 (volume-limited): {np.sum(mult[mult >= 2])}")
+    rng = np.random.default_rng(3)
+    dil = np.sort(rng.choice(len(ra), len(one), replace=False))
+    sel = {"all": np.arange(len(ra)), "one_per_group": one, "random_dilution": dil}
+    out = {"n_all": int(len(ra)), "n_one": int(len(one)), "runs": {}}
+    refs = {}
+    for n_ref in sorted({len(ra), len(one)}):
+        P_r, core_r = random_like(dist, z, n_ref, 10 + n_ref % 7)
+        refs[n_ref] = cell_stats(P_r, core_r)
+    for name, idx in sel.items():
+        for tag, d in (("distcor", distc), ("dist", dist)):
+            t = time.time()
+            core = np.where(web.in_core(ra[idx], dec[idx], z[idx]))[0]
+            r = cell_stats(web.xyz(ra[idx], dec[idx], d[idx]), core)
+            r["vs_random"] = excess(r, refs[len(idx)])
+            out["runs"][f"{name}_{tag}"] = r
+            e = r["vs_random"]
+            print(f"  {name:16s} {tag:8s} N {len(idx):6d} cells {r['cells']:6d} sd(lnV) {r['sd_log_volume']:.2f} excess {100 * e['excess_sym']:+.2f} ± {100 * e['err']:.2f} pp  ({time.time() - t:.0f} s)", flush=True)
+    return out
 
 
 def fog_test():
@@ -557,6 +673,204 @@ def lognormal_tests(seeds=(1, 2), n_core=50000, L_box=420.0, Ng=256, pad=50.0, v
     return out
 
 
+# ---------- 7. N-body мок UniverseMachine ----------
+UM_FILE = HERE / "data" / "um" / "sfr_catalog_0.933967.bin"
+UM_A, UM_H, UM_OM, UM_BOX = 0.933967, 0.678, 0.307, 250.0  # Bolshoi-Planck; бокс в Мпк/h
+UM_DTYPE = np.dtype([("id", "i8"), ("descid", "i8"), ("upid", "i8"), ("flags", "i4"), ("uparent_dist", "f4"),
+                     ("pos", "f4", (6,)), ("vmp", "f4"), ("lvmp", "f4"), ("mp", "f4"), ("m", "f4"), ("v", "f4"),
+                     ("r", "f4"), ("rank1", "f4"), ("rank2", "f4"), ("ra", "f4"), ("rarank", "f4"), ("A_UV", "f4"),
+                     ("sm", "f4"), ("icl", "f4"), ("sfr", "f4"), ("obs_sm", "f4"), ("obs_sfr", "f4"), ("obs_uv", "f4"),
+                     ("empty", "f4")], align=True)
+
+
+def um_galaxies(nbar, key="obs_sm", with_sat=False):
+    """Галактики UniverseMachine с наибольшей звёздной массой до плотности nbar (Мпк^-3).
+    Положения в Мпк, смещения в пространство красных смещений по каждой оси (Мпк), доля спутников."""
+    h = np.memmap(UM_FILE, dtype=UM_DTYPE, mode="r")
+    L_box = UM_BOX / UM_H
+    n = int(round(nbar * L_box ** 3))
+    sm = np.asarray(h[key])
+    sel = np.argpartition(-sm, n)[:n]
+    pos = np.asarray(h["pos"][sel], dtype=np.float64)
+    X = (pos[:, :3] / UM_H) % L_box
+    Hz = 100 * UM_H * np.sqrt(UM_OM / UM_A ** 3 + 1 - UM_OM)
+    dS = pos[:, 3:] / (UM_A * Hz)  # физическая пекулярная скорость → сопутствующее смещение, Мпк
+    info = {"n": n, "L_box_Mpc": L_box, "log_sm_min": float(np.log10(sm[sel].min())),
+            "sat_frac": float(np.mean(np.asarray(h["upid"][sel]) != -1))}
+    if with_sat:
+        return X, dS, L_box, info, np.asarray(h["upid"][sel]) != -1
+    return X, dS, L_box, info
+
+
+def um_tests(n_core=50000, pad=50.0):
+    nbar, _ = sdss_density()
+    out = {"nbar": nbar, "runs": {}}
+    rng = np.random.default_rng(11)
+    sets = {}
+    for key in ("obs_sm", "sm"):
+        X, dS, L_box, info = um_galaxies(nbar, key)
+        out[f"info_{key}"] = info
+        print(f"  {key}: {info}", flush=True)
+        sets[f"{key}_real"] = X
+        if key == "obs_sm":
+            for ax in range(3):
+                Y = X.copy()
+                Y[:, ax] = (Y[:, ax] + dS[:, ax]) % L_box
+                sets[f"{key}_zspace_{'xyz'[ax]}"] = Y
+    sets["poisson"] = rng.random((rng.poisson(nbar * L_box ** 3), 3)) * L_box
+    for name, X in sets.items():
+        t = time.time()
+        core = np.sort(np.random.default_rng(5).choice(len(X), min(n_core, len(X)), replace=False))
+        r = cell_stats(periodic_pad(X, L_box, pad), core)
+        out["runs"][name] = r
+        print(f"  {name:18s} N {len(X):6d} cells {r['cells']:6d} F {r['mean_F']:.2f}±{r['sd_F']:.2f} sym {r['sym']:.3f} sd(lnV) {r['sd_log_volume']:.2f}  ({time.time() - t:.0f} s)", flush=True)
+    for name, r in out["runs"].items():
+        if name != "poisson":
+            r["vs_poisson"] = excess(r, out["runs"]["poisson"])
+            print(f"  {name:18s} excess {100 * r['vs_poisson']['excess_sym']:+.2f} ± {100 * r['vs_poisson']['err']:.2f} pp")
+    z = [out["runs"][f"obs_sm_zspace_{a}"]["vs_poisson"] for a in "xyz"]
+    out["zspace_mean"] = {"excess_sym": float(np.mean([e["excess_sym"] for e in z])),
+                          "err": float(np.mean([e["err"] for e in z]))}  # оси не независимы: ошибка одной оси
+    print(f"  z-space mean of 3 axes: {100 * out['zspace_mean']['excess_sym']:+.2f} ± {100 * out['zspace_mean']['err']:.2f} pp")
+    return out
+
+
+def um_sat_tests(n_core=50000, pad=50.0, seeds=(1, 2, 3)):
+    """Мок UM: без спутников (только центральные гало) против случайного прореживания до того же числа;
+    и центральные с наибольшей массой до полной плотности SDSS. Реальное пространство и ось z."""
+    nbar, _ = sdss_density()
+    X, dS, L_box, info, sat = um_galaxies(nbar, "obs_sm", with_sat=True)
+    n_c = int((~sat).sum())
+    Z = X.copy()
+    Z[:, 2] = (Z[:, 2] + dS[:, 2]) % L_box
+    out = {"n": len(X), "n_central": n_c, "runs": {}}
+    refs = {}
+    rng = np.random.default_rng(12)
+    sets = {"centrals_real": X[~sat], "centrals_zspace": Z[~sat]}
+    for sd in seeds:
+        idx = np.random.default_rng(sd).choice(len(X), n_c, replace=False)
+        sets[f"dilution{sd}_real"], sets[f"dilution{sd}_zspace"] = X[idx], Z[idx]
+    Xc, dSc, _, info_c = um_galaxies_centrals(nbar)
+    Zc = Xc.copy()
+    Zc[:, 2] = (Zc[:, 2] + dSc[:, 2]) % L_box
+    sets["centrals_fulldensity_real"], sets["centrals_fulldensity_zspace"] = Xc, Zc
+    out["info_centrals_fulldensity"] = info_c
+    for name, P in sets.items():
+        n = len(P)
+        if n not in refs:
+            Q = rng.random((n, 3)) * L_box
+            refs[n] = cell_stats(periodic_pad(Q, L_box, pad), np.sort(np.random.default_rng(5).choice(n, min(n_core, n), replace=False)))
+        t = time.time()
+        core = np.sort(np.random.default_rng(5).choice(n, min(n_core, n), replace=False))
+        r = cell_stats(periodic_pad(P, L_box, pad), core)
+        r["vs_poisson"] = excess(r, refs[n])
+        out["runs"][name] = r
+        print(f"  {name:28s} N {n:6d} sd(lnV) {r['sd_log_volume']:.2f} excess {100 * r['vs_poisson']['excess_sym']:+.2f} ± {100 * r['vs_poisson']['err']:.2f} pp  ({time.time() - t:.0f} s)", flush=True)
+    return out
+
+
+def um_galaxies_centrals(nbar):
+    """Только центральные гало (upid = -1) с наибольшей наблюдаемой звёздной массой до плотности nbar."""
+    h = np.memmap(UM_FILE, dtype=UM_DTYPE, mode="r")
+    L_box = UM_BOX / UM_H
+    n = int(round(nbar * L_box ** 3))
+    cen = np.where(np.asarray(h["upid"]) == -1)[0]
+    sm = np.asarray(h["obs_sm"][cen])
+    sel = cen[np.argpartition(-sm, n)[:n]]
+    pos = np.asarray(h["pos"][sel], dtype=np.float64)
+    Hz = 100 * UM_H * np.sqrt(UM_OM / UM_A ** 3 + 1 - UM_OM)
+    return (pos[:, :3] / UM_H) % L_box, pos[:, 3:] / (UM_A * Hz), L_box, {"n": n, "log_sm_min": float(np.log10(np.asarray(h["obs_sm"][sel]).min()))}
+
+
+def fof_groups(P, L_box, b_perp, ratio, los=2):
+    """Анизотропный friends-of-friends: длина связи b_perp поперёк луча зрения и ratio·b_perp вдоль (ось los), периодично."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    Q = P.copy()
+    Q[:, los] /= ratio
+    box = np.full(3, L_box)
+    box[los] /= ratio
+    Q %= box
+    pairs = cKDTree(Q, boxsize=box).query_pairs(b_perp, output_type="ndarray")
+    n = len(P)
+    g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
+    return connected_components(g, directed=False)[1]
+
+
+def um_fof_tests(n_core=50000, pad=50.0, seeds=(1, 2, 3)):
+    """Как «одна галактика на группу» в SDSS, но на моке: группы FoF в z-пространстве с длинами связи Tempel
+    (0.34 Мпк/h·[1 + 1.4·arctan(z/0.09)] поперёк, ×10 вдоль луча зрения, при z = 0.07), самая массивная на группу;
+    против случайного прореживания до того же числа. Положения: z-пространство и реальное."""
+    nbar, _ = sdss_density()
+    X, dS, L_box, info, sat = um_galaxies(nbar, "obs_sm", with_sat=True)
+    h = np.memmap(UM_FILE, dtype=UM_DTYPE, mode="r")
+    Z = X.copy()
+    Z[:, 2] = (Z[:, 2] + dS[:, 2]) % L_box
+    b = 0.34 * (1 + 1.4 * np.arctan(0.07 / 0.09)) / UM_H  # Мпк
+    out = {"b_perp_Mpc": b, "ratio": 10, "runs": {}}
+    nb = int(round(nbar * L_box ** 3))
+    allsm = np.asarray(h["obs_sm"])
+    sel = np.argpartition(-allsm, nb)[:nb]  # тот же порядок, что в um_galaxies
+    sm = allsm[sel]
+    rng = np.random.default_rng(13)
+    refs = {}
+    for scale in (1.0, 0.5):
+        lab = fof_groups(Z, L_box, b * scale, 10)
+        order = np.lexsort((-sm, lab))
+        first = np.ones(len(order), bool)
+        first[1:] = lab[order][1:] != lab[order][:-1]
+        one = np.sort(order[first])
+        mult = np.bincount(lab)
+        frac_sat_removed = float(np.mean(sat[np.setdiff1d(np.arange(len(X)), one)]))
+        print(f"  FoF b x{scale}: {len(mult)} groups, one per group {len(one)}; removed galaxies that are UM satellites: {100 * frac_sat_removed:.0f}%; centrals removed {int((~sat).sum() - (~sat[one]).sum())}", flush=True)
+        out[f"fof_x{scale}"] = {"n_one": int(len(one)), "removed_sat_frac": frac_sat_removed}
+        sets = {f"fof_x{scale}_one_zspace": Z[one], f"fof_x{scale}_one_real": X[one]}
+        if scale == 1.0:
+            for sd in seeds:
+                idx = np.random.default_rng(sd).choice(len(X), len(one), replace=False)
+                sets[f"dil{sd}_zspace"], sets[f"dil{sd}_real"] = Z[idx], X[idx]
+        for name, P in sets.items():
+            n = len(P)
+            if n not in refs:
+                Q = rng.random((n, 3)) * L_box
+                refs[n] = cell_stats(periodic_pad(Q, L_box, pad), np.sort(np.random.default_rng(5).choice(n, min(n_core, n), replace=False)))
+            core = np.sort(np.random.default_rng(5).choice(n, min(n_core, n), replace=False))
+            r = cell_stats(periodic_pad(P, L_box, pad), core)
+            r["vs_poisson"] = excess(r, refs[n])
+            out["runs"][name] = r
+            print(f"  {name:24s} N {n:6d} sd(lnV) {r['sd_log_volume']:.2f} excess {100 * r['vs_poisson']['excess_sym']:+.2f} ± {100 * r['vs_poisson']['err']:.2f} pp", flush=True)
+    return out
+
+
+def um_pooled(n_extra=4, n_core=50000, pad=50.0):
+    """Пересчёт избытков мока UM с объединённым пуассоновским эталоном (исходный + n_extra новых, тот же размер)."""
+    path = HERE / "data" / "robustness_um.json"
+    um = json.loads(path.read_text())
+    for r in um["runs"].values():  # json превращает ключи F в строки
+        r["byF"] = {int(k): v for k, v in r["byF"].items()}
+    L_box = um["info_obs_sm"]["L_box_Mpc"]
+    refs = [um["runs"]["poisson"]]
+    for k in range(n_extra):
+        rng = np.random.default_rng(500 + k)
+        Q = rng.random((rng.poisson(um["nbar"] * L_box ** 3), 3)) * L_box
+        core = np.sort(np.random.default_rng(5).choice(len(Q), min(n_core, len(Q)), replace=False))
+        refs.append(cell_stats(periodic_pad(Q, L_box, pad), core))
+        print(f"  extra Poisson ref {k}: sym {refs[-1]['sym']:.4f}", flush=True)
+    ref = pooled_ref(refs)
+    out = {"n_refs": len(refs), "ref_sym": [r["sym"] for r in refs], "excess": {}}
+    for name, r in um["runs"].items():
+        if name == "poisson":
+            continue
+        e = excess(r, ref)
+        out["excess"][name] = e
+        print(f"  {name:18s} excess {100 * e['excess_sym']:+.2f} ± {100 * e['err']:.2f} pp (single ref: {100 * r['vs_poisson']['excess_sym']:+.2f})")
+    z = [out["excess"][f"obs_sm_zspace_{a}"] for a in "xyz"]
+    out["zspace_mean"] = {"excess_sym": float(np.mean([e["excess_sym"] for e in z])), "err": float(np.mean([e["err"] for e in z]))}
+    print(f"  z-space mean: {100 * out['zspace_mean']['excess_sym']:+.2f} ± {100 * out['zspace_mean']['err']:.2f} pp")
+    return out
+
+
 if __name__ == "__main__":
     what = sys.argv[1:] or ["fog", "toy"]
     path = HERE / "data" / "robustness.json"
@@ -565,6 +879,27 @@ if __name__ == "__main__":
         res["fog"] = fog_test()
     if "toy" in what:
         res["toy"] = toy_tests()
+    if "groups" in what:
+        gp = HERE / "data" / "robustness_groups.json"
+        if "pooled" in what:
+            (HERE / "data" / "robustness_groups_pooled.json").write_text(json.dumps(group_pooled(), indent=1))
+        elif "dilution" in what:  # ещё реализации случайного прореживания к уже посчитанному
+            g = json.loads(gp.read_text())
+            g["dilution_seeds"] = group_dilution(g)
+            gp.write_text(json.dumps(g, indent=1))
+        else:
+            gp.write_text(json.dumps(group_tests(), indent=1))
+        sys.exit(0)
+    if "um" in what:
+        if "pooled" in what:
+            (HERE / "data" / "robustness_um_pooled.json").write_text(json.dumps(um_pooled(), indent=1))
+        elif "fof" in what:
+            (HERE / "data" / "robustness_um_fof.json").write_text(json.dumps(um_fof_tests(), indent=1))
+        elif "sat" in what:
+            (HERE / "data" / "robustness_um_sat.json").write_text(json.dumps(um_sat_tests(), indent=1))
+        else:
+            (HERE / "data" / "robustness_um.json").write_text(json.dumps(um_tests(), indent=1))
+        sys.exit(0)
     if "lognormal" in what:
         if "fine" in what:  # тот же мок с ячейкой сетки 0.82 Мпк вместо 1.64: малый куб, больше зёрен
             r = lognormal_tests(seeds=(1, 2, 3, 4, 5, 6), n_core=30000, L_box=210.0, Ng=256, variants=((1.2, 300.0),))

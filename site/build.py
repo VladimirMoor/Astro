@@ -282,6 +282,14 @@ def cosmic():
     ln = json.loads((d / "robustness_lognormal.json").read_text())
     G, T, M, R, P = "#338ced", "#00a888", "#9aa3b5", "#e76624", "#8a63d2"
 
+    um = json.loads((d / "robustness_um.json").read_text())
+    ump = json.loads((d / "robustness_um_pooled.json").read_text())  # объединённый эталон
+    gp = json.loads((d / "robustness_groups_pooled.json").read_text())
+
+    def nbody(ru, en, e, n):
+        return {"name": L(ru, en), "v": rnd(100 * e["excess_sym"], 2), "e": rnd(100 * e["err"], 2), "n": n,
+                "color": P, "marker": "square", "hollow": False}
+
     def mock(ru, en, name):  # логнормальный ΛCDM-мок: сводка по зёрнам
         s = ln["summary"][name]
         n = sum(r["cells"] for k, r in ln["runs"].items() if k.rsplit("_seed", 1)[0] == name)
@@ -298,11 +306,13 @@ def cosmic():
         it("SDSS, M < −21,5", "SDSS, M < −21.5", lum["M<-21.5"]["galaxies"], G),
         it("SDSS, M < −22", "SDSS, M < −22", lum["M<-22.0"]["galaxies"], G),
         it("без пар ближе 3′", "no pairs < 3′", lum["M<-20.55_drop180arcsec"]["galaxies"], T, "square"),
-        it("Tempel, как есть", "Tempel, as observed", rb["fog"]["redshift_space"], T, "square"),
-        it("Tempel, без пальцев Бога", "Tempel, no FoG", rb["fog"]["fog_suppressed"], T, "square"),
-        mock("ΛCDM-мок, реальное", "ΛCDM mock, real space", "b1.2_real"),
-        mock("ΛCDM-мок, z-простр.", "ΛCDM mock, z-space", "b1.2_kaiser"),
-        mock("ΛCDM-мок, + пальцы Бога", "ΛCDM mock, + FoG", "b1.2_kaiser_fog300"),
+        it("Tempel, как есть", "Tempel, as observed", gp["runs"]["all_dist"], T, "square"),
+        it("Tempel, без пальцев Бога", "Tempel, no FoG", gp["runs"]["all_distcor"], T, "square"),
+        mock("логн. мок, реальное", "lognormal, real space", "b1.2_real"),
+        mock("логн. мок, z-простр.", "lognormal, z-space", "b1.2_kaiser"),
+        mock("логн. мок, + пальцы Бога", "lognormal, + FoG", "b1.2_kaiser_fog300"),
+        nbody("N-body мок, реальное", "N-body mock, real space", ump["excess"]["obs_sm_real"], um["runs"]["obs_sm_real"]["cells"]),
+        nbody("N-body мок, z-простр.", "N-body mock, z-space", ump["zspace_mean"], um["runs"]["obs_sm_zspace_x"]["cells"]),  # три оси — один мок
         it("модель: кластеры", "model: clusters", rb["toy"]["thomas_mu5_s0.004"], M, "diamond", True, "vs_poisson"),
         it("модель: нити", "model: filaments", rb["toy"]["voronoi_web"], M, "diamond", True, "vs_poisson"),
         it("модель: отталкивание", "model: repulsion", rb["toy"]["rsa_phi0.30"], R, "diamond", False, "vs_poisson"),

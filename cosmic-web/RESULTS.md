@@ -143,9 +143,67 @@ deficit is 2–4 times smaller, and velocity dispersion washes it out altogether
 where compressing the groups made the SDSS deficit deeper. SDSS against the mocks with errors ×1.5: real space
 (Tempel `Distcor`, −2.0) vs −0.3 … −0.45: ≈ 3.5σ; redshift space (−1.2 … −1.5) vs −0.6 … 0.0: ≈ 2–3σ. A lognormal field has
 the right two-point function and a one-point distribution close to the real one, but not the higher-order structure
-(compact groups, filaments). So the deficit is most likely set by that structure, the toy Thomas clusters (−2.1) being
-the closest analogue; a proper test needs an N-body mock with halo occupation (Uchuu-SDSS), whose server
-(skun.iaa.es) timed out on 2026-12-14.
+(haloes, filaments, groups). So the deficit is most likely set by that structure; a proper test needs an N-body mock
+with galaxies in haloes: section 9 (it confirms this, and shows that satellites are not what matters).
+
+**9. An N-body mock with galaxies in haloes reproduces the SDSS numbers.** `robustness.py um`, `data/robustness_um.json`.
+The Uchuu-SDSS lightcones (Dong-Páez et al. 2022) were unreachable (skun.iaa.es timed out on 2026-12-14/15), so the test uses
+UniverseMachine DR1 (Behroozi et al. 2019, arXiv:1806.07893) on the Bolshoi-Planck N-body box (250 Mpc/h = 369 Mpc,
+Planck cosmology), snapshot a = 0.933967 (z = 0.071), file `sfr_catalog_0.933967.bin` (1.7 GB, public, not in git).
+The 143 744 galaxies with the highest observed stellar mass give the SDSS density (log M* > 10.32, 28% satellites);
+redshift space uses the halo velocities along each of the three axes. Reference: Poisson points in the same periodic box,
+50 000 cells per set. Both here and for SDSS the reference is pooled from several random sets (five for the mock, four
+for SDSS; `robustness.py um pooled`, `data/robustness_um_pooled.json`; `groups pooled`, section 10), because the noise of
+a single reference is common to everything compared with it.
+
+| | excess symmetry at fixed F | sd(ln V) |
+|---|---|---|
+| UniverseMachine, real space | **−2.07 ± 0.19 pp** | 2.22 |
+| SDSS, fingers of God suppressed (Tempel `Distcor`) | **−2.09 ± 0.20 pp** | 1.93 |
+| UniverseMachine, redshift space (mean of 3 axes: −1.14, −1.45, −1.29) | **−1.29 ± 0.17 pp** | 1.49 |
+| SDSS, redshift space (Tempel `Dist`) | **−1.36 ± 0.19 pp** | 1.41 |
+| UniverseMachine, real space, true instead of observed stellar mass | −2.31 ± 0.19 pp | 2.20 |
+| lognormal mock (section 8), real / linear redshift space | −0.45 / −0.58 pp | 1.32 / 1.55 |
+
+(With a single Poisson reference the mock gave −2.15 / −1.34 pp.)
+
+The N-body mock reproduces the SDSS deficit both in real and in redshift space, and its volume spread; the lognormal field,
+with the same two-point function, does not. The deficit is therefore the expected signature of ΛCDM galaxies in haloes,
+carried by structure beyond the power spectrum.
+
+**Which part of the structure? Not the satellites.** `robustness.py um sat`, `data/robustness_um_sat.json`. Removing the
+satellites (UniverseMachine `upid ≠ −1`; 103 117 centrals left) keeps the deficit: −1.89 ± 0.25 pp in real space,
+−1.25 ± 0.24 pp in redshift space, the same as random dilution to the same number (three draws: −2.04 … −2.44 and
+−1.11 … −1.16 pp). Centrals alone at the full SDSS density (most massive central haloes): −1.74 / −1.03 pp. So in ΛCDM the
+deficit comes from how haloes (central galaxies) are arranged — filaments, walls, nodes — and not from satellites
+inside groups.
+
+**FoF groups in the mock.** `robustness.py um fof`, `data/robustness_um_fof.json`. An anisotropic friends-of-friends finder
+on the mock in redshift space with the Tempel linking lengths (0.97 Mpc across, ×10 along the line of sight) and keeping the
+most massive galaxy per group (79 672 of 143 744; 42% of the removed galaxies are centrals of other haloes): −1.23 ± 0.22 pp
+in redshift space, −1.90 ± 0.23 pp in real space; random dilution to the same number −1.23 … −1.39 / −2.27 … −2.40 pp.
+Half the linking length: −1.10 / −1.83 pp. In the mock, neither group thinning nor random dilution changes the deficit.
+
+**10. Groups in SDSS, and the noise of the reference.** `robustness.py groups [dilution|pooled]`,
+`data/robustness_groups.json`, `data/robustness_groups_pooled.json`. Keeping only the brightest galaxy of each Tempel group
+(isolated galaxies kept; 82 307 of 125 574) against random dilution to the same number (six draws), with the reference
+pooled from four random sets per size:
+
+| | `Distcor` (no fingers of God) | `Dist` (redshift space) |
+|---|---|---|
+| all galaxies | −2.09 ± 0.20 pp | −1.36 ± 0.19 pp |
+| one galaxy per group | −1.51 ± 0.23 pp | −0.98 ± 0.23 pp |
+| random dilution to the same number (mean, scatter of draws) | −2.19 (0.30) pp | −1.40 (0.21) pp |
+
+Random dilution does not change the deficit; removing group members weakens it by 0.4–0.7 pp (≈ 2σ). The same FoF thinning
+of the N-body mock (section 9) weakens it by 0.1 (redshift space) to 0.45 pp (real space), so SDSS and the mock agree here too.
+
+A first run with a single random reference per size suggested that dilution itself halves the deficit (−1.01 / −0.37 pp
+with the reference for 82 307 points, −0.57 / −0.04 for one per group). The pooled reference shows that this single
+reference was off by ~1 pp. Lesson: the binomial error of one reference (included in the error bars) understates its real
+scatter (cells share faces, so neighbouring cells are not independent: random sets of the same size scatter ~1.3–1.5 times
+more than binomial in the total symmetric share). Numbers compared across different sample sizes need pooled references;
+comparisons at the same size (one per group vs dilution) are not affected.
 
 **DESI DR1** (independent survey, official randoms with the real footprint) was the next step; the DESI public data server
 (data.desi.lbl.gov) returned 504 on 2026-12-14, to be retried.
@@ -153,8 +211,9 @@ the closest analogue; a proper test needs an N-body mock with halo occupation (U
 **Updated conclusion.** At a fixed number of faces, galaxy Voronoi cells look like the cells of a clustered but disordered
 point process: slightly less symmetric than random cells (−0.012 … −0.020 in the symmetric share), like toy cluster
 processes, and with no sign of local order. A lognormal ΛCDM mock with the same two-point function and the same spread of
-cell volumes gives only a third of the deficit (≈ 2–3.5σ apart), so the deficit seems to carry information beyond the
-power spectrum. This holds in redshift space and with fingers of God suppressed, for all
+cell volumes gives only a third of the deficit, while an N-body mock with galaxies in haloes (UniverseMachine on
+Bolshoi-Planck) reproduces it in real space (−2.07 vs −2.09 pp) and in redshift space (−1.29 vs −1.36 pp).
+The deficit is a ΛCDM signature of the arrangement of haloes beyond the power spectrum, and SDSS agrees with it. This holds in redshift space and with fingers of God suppressed, for all
 luminosity thresholds and without close pairs. The statistic itself is sensitive: real repulsion would show up as
 +0.04. Literature check (arXiv, web search, Skydex; 2026-12-14): Voronoi volumes and face counts of galaxies are known,
 complete combinatorial types (Weinberg codes) of galaxy cells were not found; ADS not checked directly.
