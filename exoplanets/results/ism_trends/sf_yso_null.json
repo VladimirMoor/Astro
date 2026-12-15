@@ -1,0 +1,170 @@
+[
+ {
+  "cloud": "ophiuchus",
+  "sector": 0,
+  "pairs_inj": 828,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 2.5229484607311505
+ },
+ {
+  "cloud": "ophiuchus",
+  "sector": 1,
+  "pairs_inj": 1172,
+  "dchi_inj": 0.5891787533020256,
+  "dchi_data_thin": 0.6780978873548911
+ },
+ {
+  "cloud": "ophiuchus",
+  "sector": 2,
+  "pairs_inj": 829,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 7.581353232238865
+ },
+ {
+  "cloud": "ophiuchus",
+  "sector": 3,
+  "pairs_inj": 1171,
+  "dchi_inj": 0.05696206171662155,
+  "dchi_data_thin": 6.295608959051695
+ },
+ {
+  "cloud": "taurus",
+  "sector": 0,
+  "pairs_inj": 854,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 3.1532331100403823
+ },
+ {
+  "cloud": "taurus",
+  "sector": 1,
+  "pairs_inj": 1173,
+  "dchi_inj": 1.342000848755994,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "taurus",
+  "sector": 2,
+  "pairs_inj": 840,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "taurus",
+  "sector": 3,
+  "pairs_inj": 1133,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 0.7254769524988518
+ },
+ {
+  "cloud": "lupus",
+  "sector": 0,
+  "pairs_inj": 418,
+  "dchi_inj": 2.80612220998154,
+  "dchi_data_thin": 3.703928223805873
+ },
+ {
+  "cloud": "lupus",
+  "sector": 1,
+  "pairs_inj": 1005,
+  "dchi_inj": 3.907402867769717,
+  "dchi_data_thin": 17.9492466772391
+ },
+ {
+  "cloud": "lupus",
+  "sector": 2,
+  "pairs_inj": 417,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "lupus",
+  "sector": 3,
+  "pairs_inj": 1005,
+  "dchi_inj": 0.7292271135532502,
+  "dchi_data_thin": 1.3152286003810687
+ },
+ {
+  "cloud": "chamaeleon",
+  "sector": 0,
+  "pairs_inj": 754,
+  "dchi_inj": 0.09203544611120495,
+  "dchi_data_thin": 0.628140973387012
+ },
+ {
+  "cloud": "chamaeleon",
+  "sector": 1,
+  "pairs_inj": 1304,
+  "dchi_inj": 5.574733245254773,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "chamaeleon",
+  "sector": 2,
+  "pairs_inj": 696,
+  "dchi_inj": 0.05436759207406361,
+  "dchi_data_thin": 13.089410152191196
+ },
+ {
+  "cloud": "chamaeleon",
+  "sector": 3,
+  "pairs_inj": 1246,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 25.85293867447844
+ },
+ {
+  "cloud": "perseus",
+  "sector": 0,
+  "pairs_inj": 1349,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "perseus",
+  "sector": 1,
+  "pairs_inj": 644,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 2.4239388644346036
+ },
+ {
+  "cloud": "perseus",
+  "sector": 2,
+  "pairs_inj": 1347,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 1.323693659766553
+ },
+ {
+  "cloud": "perseus",
+  "sector": 3,
+  "pairs_inj": 660,
+  "dchi_inj": 0.7936408954792395,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "orionA",
+  "sector": 0,
+  "pairs_inj": 636,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 0.0
+ },
+ {
+  "cloud": "orionA",
+  "sector": 1,
+  "pairs_inj": 1370,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 4.8254364240013725
+ },
+ {
+  "cloud": "orionA",
+  "sector": 2,
+  "pairs_inj": 606,
+  "dchi_inj": 19.566341483287562,
+  "dchi_data_thin": 3.4713418874755675
+ },
+ {
+  "cloud": "orionA",
+  "sector": 3,
+  "pairs_inj": 1388,
+  "dchi_inj": 0.0,
+  "dchi_data_thin": 3.2844934584463177
+ }
+]
