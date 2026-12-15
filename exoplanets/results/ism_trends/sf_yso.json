@@ -1,0 +1,228 @@
+{
+ "sectors": [
+  {
+   "cloud": "ophiuchus",
+   "sector": 0,
+   "pairs": 830,
+   "members": 96,
+   "member_density": 115.66265060240964,
+   "dchi_sig": 2.5229484607311505,
+   "sig_best_kms": 13.177200000000001
+  },
+  {
+   "cloud": "ophiuchus",
+   "sector": 1,
+   "pairs": 1174,
+   "members": 23,
+   "member_density": 19.591141396933562,
+   "dchi_sig": 0.699014828259866,
+   "sig_best_kms": 6.5886000000000005
+  },
+  {
+   "cloud": "ophiuchus",
+   "sector": 2,
+   "pairs": 829,
+   "members": 0,
+   "member_density": 0.0,
+   "dchi_sig": 8.166245067287957,
+   "sig_best_kms": 39.531600000000005
+  },
+  {
+   "cloud": "ophiuchus",
+   "sector": 3,
+   "pairs": 1174,
+   "members": 0,
+   "member_density": 0.0,
+   "dchi_sig": 5.79337247721201,
+   "sig_best_kms": 39.531600000000005
+  },
+  {
+   "cloud": "taurus",
+   "sector": 0,
+   "pairs": 2023,
+   "members": 1,
+   "member_density": 0.4943153732081067,
+   "dchi_sig": 0.6579454916474194,
+   "sig_best_kms": 13.272000000000002
+  },
+  {
+   "cloud": "taurus",
+   "sector": 1,
+   "pairs": 2787,
+   "members": 0,
+   "member_density": 0.0,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "taurus",
+   "sector": 2,
+   "pairs": 2023,
+   "members": 0,
+   "member_density": 0.0,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "taurus",
+   "sector": 3,
+   "pairs": 2787,
+   "members": 2,
+   "member_density": 0.7176175098672408,
+   "dchi_sig": 0.0897546502232327,
+   "sig_best_kms": 3.3180000000000005
+  },
+  {
+   "cloud": "lupus",
+   "sector": 0,
+   "pairs": 418,
+   "members": 6,
+   "member_density": 14.354066985645934,
+   "dchi_sig": 3.703928223805873,
+   "sig_best_kms": 44.08200000000001
+  },
+  {
+   "cloud": "lupus",
+   "sector": 1,
+   "pairs": 1005,
+   "members": 3,
+   "member_density": 2.985074626865672,
+   "dchi_sig": 17.9492466772391,
+   "sig_best_kms": 29.388000000000005
+  },
+  {
+   "cloud": "lupus",
+   "sector": 2,
+   "pairs": 417,
+   "members": 0,
+   "member_density": 0.0,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "lupus",
+   "sector": 3,
+   "pairs": 1005,
+   "members": 6,
+   "member_density": 5.970149253731344,
+   "dchi_sig": 1.3152286003810687,
+   "sig_best_kms": 14.694000000000003
+  },
+  {
+   "cloud": "chamaeleon",
+   "sector": 0,
+   "pairs": 3669,
+   "members": 28,
+   "member_density": 7.631507222676479,
+   "dchi_sig": 32.29336004963697,
+   "sig_best_kms": 54.03600000000001
+  },
+  {
+   "cloud": "chamaeleon",
+   "sector": 1,
+   "pairs": 6687,
+   "members": 2,
+   "member_density": 0.2990877822640945,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "chamaeleon",
+   "sector": 2,
+   "pairs": 3669,
+   "members": 3,
+   "member_density": 0.8176614881439085,
+   "dchi_sig": 1.0984465984672624,
+   "sig_best_kms": 9.006000000000002
+  },
+  {
+   "cloud": "chamaeleon",
+   "sector": 3,
+   "pairs": 6687,
+   "members": 33,
+   "member_density": 4.93494840735756,
+   "dchi_sig": 25.486193000212893,
+   "sig_best_kms": 9.006000000000002
+  },
+  {
+   "cloud": "perseus",
+   "sector": 0,
+   "pairs": 2207,
+   "members": 41,
+   "member_density": 18.577254191209786,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "perseus",
+   "sector": 1,
+   "pairs": 1089,
+   "members": 21,
+   "member_density": 19.28374655647383,
+   "dchi_sig": 0.0,
+   "sig_best_kms": 0.0
+  },
+  {
+   "cloud": "perseus",
+   "sector": 2,
+   "pairs": 2207,
+   "members": 11,
+   "member_density": 4.984141368373357,
+   "dchi_sig": 1.687444588261215,
+   "sig_best_kms": 7.110000000000001
+  },
+  {
+   "cloud": "perseus",
+   "sector": 3,
+   "pairs": 1089,
+   "members": 16,
+   "member_density": 14.692378328741965,
+   "dchi_sig": 0.6861595530276388,
+   "sig_best_kms": 7.110000000000001
+  },
+  {
+   "cloud": "orionA",
+   "sector": 0,
+   "pairs": 1154,
+   "members": 18,
+   "member_density": 15.59792027729636,
+   "dchi_sig": 2.2364058992957663,
+   "sig_best_kms": 4.740000000000001
+  },
+  {
+   "cloud": "orionA",
+   "sector": 1,
+   "pairs": 2543,
+   "members": 1292,
+   "member_density": 508.0613448682658,
+   "dchi_sig": 17.675285820243385,
+   "sig_best_kms": 9.480000000000002
+  },
+  {
+   "cloud": "orionA",
+   "sector": 2,
+   "pairs": 1154,
+   "members": 185,
+   "member_density": 160.31195840554594,
+   "dchi_sig": 0.3312747556883089,
+   "sig_best_kms": 4.740000000000001
+  },
+  {
+   "cloud": "orionA",
+   "sector": 3,
+   "pairs": 2543,
+   "members": 29,
+   "member_density": 11.403853716083367,
+   "dchi_sig": 3.3753286918155823,
+   "sig_best_kms": 4.740000000000001
+  }
+ ],
+ "spearman": [
+  0.16105698274363794,
+  0.45215738505197456
+ ],
+ "spearman_300": [
+  0.16105698274363794,
+  0.45215738505197456
+ ]
+}
