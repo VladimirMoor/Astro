@@ -1,0 +1,8 @@
+# крупные или чужие данные: восстанавливаются скриптами
+data/dr4/
+data/raw/
+data/gaia_bulk/
+results/stars/
+results/old/
+results/pm_variants/
+*.log
